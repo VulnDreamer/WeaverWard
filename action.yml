@@ -1,0 +1,51 @@
+name: WeaverWard
+description: >-
+  Offline, explainable security audit for AI agent tools — MCP configs,
+  skills, and toxic capability flows. Zero upload.
+author: VulnDreamer
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: File or directory to audit (MCP config, tools list, skill, or project root)
+    required: false
+    default: "."
+  sarif-file:
+    description: Where to write the SARIF report (empty to skip SARIF output)
+    required: false
+    default: "weaverward.sarif"
+  fail-on-high:
+    description: Fail the step when high-severity findings exist
+    required: false
+    default: "true"
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report, if written
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install WeaverWard
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+    - name: Audit agent tool surface
+      shell: bash
+      run: |
+        set +e
+        weaverward scan "${{ inputs.path }}"
+        code=$?
+        if [ -n "${{ inputs.sarif-file }}" ]; then
+          weaverward scan "${{ inputs.path }}" --format sarif --output "${{ inputs.sarif-file }}"
+        fi
+        if [ "${{ inputs.fail-on-high }}" = "true" ]; then
+          exit $code
+        fi
+        exit 0

@@ -335,6 +335,69 @@ def render_markdown(report: Report) -> str:
     return "\n".join(lines)
 
 
+_SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
+
+
+def render_sarif(report: Report) -> str:
+    """SARIF 2.1.0 for GitHub Code Scanning and other SARIF consumers."""
+    from . import __version__
+
+    rules = []
+    seen: set[str] = set()
+    for f in report.findings:
+        if f.rule not in seen:
+            seen.add(f.rule)
+            rules.append(
+                {
+                    "id": f.rule,
+                    "name": f.rule.replace("-", ""),
+                    "shortDescription": {"text": f"{f.rule} finding"},
+                    "fullDescription": {"text": f.fix},
+                    "defaultConfiguration": {
+                        "level": _SARIF_LEVEL.get(f.severity, "warning")
+                    },
+                }
+            )
+    results = [
+        {
+            "ruleId": f.rule,
+            "level": _SARIF_LEVEL.get(f.severity, "warning"),
+            "message": {
+                "text": f"[{f.server}] {f.message}"
+                + (f' Evidence: "{f.evidence}"' if f.evidence else "")
+                + f" Fix: {f.fix}"
+            },
+            "locations": [
+                {
+                    "physicalLocation": {
+                        "artifactLocation": {"uri": report.source},
+                        "region": {"startLine": 1},
+                    }
+                }
+            ],
+        }
+        for f in report.findings
+    ]
+    sarif = {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "WeaverWard",
+                        "version": __version__,
+                        "informationUri": "https://github.com/VulnDreamer/WeaverWard",
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+            }
+        ],
+    }
+    return json.dumps(sarif, ensure_ascii=False, indent=2)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="weaverward",
@@ -346,7 +409,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     scan.add_argument("path", help="file or directory to audit")
     scan.add_argument(
-        "--format", choices=("text", "json", "markdown"), default="text"
+        "--format",
+        choices=("text", "json", "markdown", "sarif"),
+        default="text",
     )
     scan.add_argument("--output", help="write the report to this file")
     args = parser.parse_args(argv)
@@ -371,6 +436,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.format == "markdown":
             rendered = render_markdown(report)
+        elif args.format == "sarif":
+            rendered = render_sarif(report)
         else:
             rendered = render_text(report)
         if args.output:

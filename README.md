@@ -31,6 +31,32 @@ weaverward scan ~/.cursor/mcp.json
 weaverward scan . --format markdown --output report.md
 ```
 
+## Use as an Agent Skill
+
+This repo ships a [`SKILL.md`](SKILL.md): point your agent at it and it can
+audit its own tool surface before trusting a new MCP server or skill.
+WeaverWard passes its own audit, naturally.
+
+## Use in CI (GitHub Action)
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+steps:
+  - uses: actions/checkout@v6
+  - uses: VulnDreamer/WeaverWard@main
+    with:
+      path: .
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always()
+    with:
+      sarif_file: weaverward.sarif
+```
+
+The step fails on high-severity findings (`fail-on-high: "false"` to only
+report) and writes SARIF for GitHub Code Scanning.
+
 ## Design principles
 
 - **Zero upload.** The rule engine runs entirely offline. A security tool
