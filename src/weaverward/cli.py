@@ -19,6 +19,7 @@ from pathlib import Path
 
 from .findings import Finding, Report
 from .rules_inj import scan_text
+from .rules_perm import classify, flow_findings, name_findings, perm_findings
 
 __all__ = ["Finding", "Report", "main", "scan_config", "scan_path"]
 
@@ -143,7 +144,19 @@ def scan_config(path: Path) -> Report:
     servers = load_mcp_config(path)
     report = Report(source=str(path), servers=sorted(servers))
     for name in report.servers:
-        report.findings.extend(check_server(name, servers[name]))
+        cfg = servers[name] if isinstance(servers[name], dict) else {}
+        report.findings.extend(check_server(name, cfg))
+        hint_texts = [
+            str(cfg.get("command", "")),
+            " ".join(str(a) for a in cfg.get("args", []) if isinstance(cfg.get("args"), list)),
+            str(cfg.get("url", "")),
+        ]
+        caps = classify(name, hint_texts)
+        if cfg.get("url"):
+            caps.add("network_egress")
+        report.capabilities[name] = sorted(caps)
+        report.findings.extend(perm_findings(name, caps, hint_texts))
+    report.findings.extend(name_findings(report.servers))
     return report
 
 
@@ -175,8 +188,17 @@ def scan_tools(path: Path, data: object) -> Report:
             continue
         name = str(tool.get("name", "<unnamed>"))
         report.servers.append(name)
-        for location, text in _tool_texts(tool):
+        texts = _tool_texts(tool)
+        for location, text in texts:
             report.findings.extend(scan_text(text, owner=name, location=location))
+        caps = classify(name, [text for _loc, text in texts])
+        report.capabilities[name] = sorted(
+            set(report.capabilities.get(name, [])) | caps
+        )
+        report.findings.extend(
+            perm_findings(name, caps, [text for _loc, text in texts])
+        )
+    report.findings.extend(name_findings(report.servers))
     report.servers.sort()
     return report
 
@@ -198,10 +220,14 @@ _CONFIG_NAMES = {
 }
 
 
-def scan_path(path: Path) -> Report:
-    """Dispatch on file type; directories are scanned recursively."""
+def scan_path(path: Path, _top: bool = True) -> Report:
+    """Dispatch on file type; directories are scanned recursively.
+
+    FLOW findings are computed once, at the outermost level, over the
+    merged capability graph.
+    """
     if path.is_dir():
-        merged = Report(source=str(path))
+        report = Report(source=str(path))
         for child in sorted(path.rglob("*")):
             if not child.is_file() or any(
                 part.startswith(".git") for part in child.parts
@@ -211,21 +237,34 @@ def scan_path(path: Path) -> Report:
                 child.suffix == ".json"
             ):
                 try:
-                    sub = scan_path(child)
+                    sub = scan_path(child, _top=False)
                 except (OSError, ValueError, json.JSONDecodeError):
                     continue
-                merged.servers.extend(sub.servers)
-                merged.findings.extend(sub.findings)
-        merged.servers = sorted(set(merged.servers))
-        return merged
-    if path.suffix.lower() in (".md", ".markdown", ".txt"):
-        return scan_document(path)
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(data, dict) and any(
-        isinstance(data.get(k), dict) for k in ("mcpServers", "servers", "context_servers")
-    ):
-        return scan_config(path)
-    return scan_tools(path, data)
+                report.servers.extend(sub.servers)
+                report.findings.extend(sub.findings)
+                for owner, caps in sub.capabilities.items():
+                    report.capabilities[owner] = sorted(
+                        set(report.capabilities.get(owner, [])) | set(caps)
+                    )
+        report.servers = sorted(set(report.servers))
+    elif path.suffix.lower() in (".md", ".markdown", ".txt"):
+        report = scan_document(path)
+    else:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and any(
+            isinstance(data.get(k), dict)
+            for k in ("mcpServers", "servers", "context_servers")
+        ):
+            report = scan_config(path)
+        else:
+            report = scan_tools(path, data)
+    if _top:
+        report.findings.extend(
+            flow_findings(
+                {owner: set(caps) for owner, caps in report.capabilities.items()}
+            )
+        )
+    return report
 
 
 _SEVERITY_PENALTY = {"high": 25, "medium": 10, "low": 3}
@@ -242,8 +281,16 @@ def render_text(report: Report) -> str:
         f"WeaverWard scan — {report.source}",
         f"targets: {len(report.servers)} ({', '.join(report.servers) or 'none'})",
         f"score: {score(report)}/100",
-        "",
     ]
+    caps_lines = [
+        f"  {owner}: {', '.join(caps)}"
+        for owner, caps in sorted(report.capabilities.items())
+        if caps
+    ]
+    if caps_lines:
+        lines.append("capabilities:")
+        lines.extend(caps_lines)
+    lines.append("")
     if not report.findings:
         lines.append("No findings.")
     for f in report.findings:
@@ -263,6 +310,16 @@ def render_markdown(report: Report) -> str:
         f"- Score: **{score(report)}/100**",
         "",
     ]
+    caps_lines = [
+        f"- `{owner}`: {', '.join(caps)}"
+        for owner, caps in sorted(report.capabilities.items())
+        if caps
+    ]
+    if caps_lines:
+        lines.append("## Capability graph")
+        lines.append("")
+        lines.extend(caps_lines)
+        lines.append("")
     if not report.findings:
         lines.append("No findings.")
     for f in report.findings:
@@ -305,6 +362,7 @@ def main(argv: list[str] | None = None) -> int:
                 {
                     "source": report.source,
                     "servers": report.servers,
+                    "capabilities": report.capabilities,
                     "score": score(report),
                     "findings": [vars(f) for f in report.findings],
                 },

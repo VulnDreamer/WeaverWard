@@ -38,8 +38,9 @@ weaverward scan . --format markdown --output report.md
 
 ## 状态
 
-早期开发中（v0.1 进行中）。`CFG-*` 与 `INJ-*` 规则已上线，见
-[规则目录](docs/rules.md)；`PERM-*`、`NAME-*` 与 `FLOW-*` 能力组合图在路上。
+早期开发中（v0.1 进行中）。五类规则已全部上线——`CFG-*`、`INJ-*`、
+`PERM-*`、`NAME-*` 与 `FLOW-*` 能力组合图，见[规则目录](docs/rules.md)；
+Skill 打包与 GitHub Action 在路上。
 
 ## 许可证
 

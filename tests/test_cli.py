@@ -34,4 +34,5 @@ def test_vscode_shape(tmp_path):
     cfg = tmp_path / "mcp.json"
     cfg.write_text(json.dumps({"servers": {"a": {"command": "bash"}}}))
     assert list(load_mcp_config(cfg)) == ["a"]
-    assert rules_for(scan_config(cfg).findings, "a") == {"CFG-003"}
+    # shell launch is both a config risk (CFG-003) and a shell capability
+    assert rules_for(scan_config(cfg).findings, "a") == {"CFG-003", "PERM-001"}

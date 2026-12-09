@@ -21,3 +21,4 @@ class Report:
     source: str
     servers: list[str] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
+    capabilities: dict[str, list[str]] = field(default_factory=dict)

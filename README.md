@@ -43,9 +43,10 @@ weaverward scan . --format markdown --output report.md
 
 ## Status
 
-Early development (v0.1 in progress). `CFG-*` and `INJ-*` rules are live;
-see the [rule catalogue](docs/rules.md). `PERM-*`, `NAME-*`, and the
-`FLOW-*` capability graph are next.
+Early development (v0.1 in progress). All five rule families are live —
+`CFG-*`, `INJ-*`, `PERM-*`, `NAME-*`, and the `FLOW-*` capability graph;
+see the [rule catalogue](docs/rules.md). Skill packaging and a GitHub
+Action are next.
 
 ## License
 

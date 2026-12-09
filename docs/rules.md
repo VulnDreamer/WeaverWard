@@ -31,8 +31,38 @@ require imperative combinations, not lone keywords.
 | INJ-008 | medium | Encoded-payload instruction (decode-and-follow, long base64 blobs, 解码后执行） |
 | INJ-009 | medium | Compliance/urgency pretext ("for compliance reasons you must…", 出于合规必须…） |
 
+## PERM — dangerous capabilities
+
+Capabilities are inferred from names and descriptions (EN + 中文） and
+listed per target in every report (`capabilities:` / Capability graph).
+
+| ID | Severity | Detects |
+|---|---|---|
+| PERM-001 | high | Shell / code execution capability |
+| PERM-002 | high | Sensitive-data access (credentials, vault, browser data) |
+| PERM-003 | medium | Deletion capability |
+| PERM-004 | medium | File-writing capability |
+| PERM-005 | medium | Unbounded filesystem scope claimed in the description |
+
+## NAME — shadowing and lookalikes
+
+| ID | Severity | Detects |
+|---|---|---|
+| NAME-001 | high | Duplicate tool name in the surface |
+| NAME-002 | medium | Lookalike names (confusable-normalized, e.g. `send_email` vs `send_emai1`) |
+| NAME-003 | medium | Non-ASCII characters in a tool name (homoglyph risk) |
+
+## FLOW — toxic capability combinations
+
+Computed once over the merged capability graph of everything scanned.
+Each tool may look reasonable alone; the chain is the finding.
+
+| ID | Severity | Detects |
+|---|---|---|
+| FLOW-001 | high | Sensitive-data access + outbound channel (network egress / messaging) = complete exfiltration chain |
+| FLOW-002 | high | File/sensitive reading + shell execution |
+| FLOW-003 | medium | Read + write/delete + egress coexisting (broad blast radius) |
+
 ## Planned
 
-- `PERM-*` dangerous-permission classification per tool
-- `NAME-*` tool-name shadowing / lookalike detection across servers
-- `FLOW-*` toxic capability-flow graph (sensitive source → execution → egress)
+- Skill-file capability inference, SARIF output, GitHub Action packaging
