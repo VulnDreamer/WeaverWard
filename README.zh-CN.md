@@ -22,12 +22,22 @@ WeaverWard 在**本地**审计这层攻击面：你扫描的任何内容都不�
 
 ## 快速开始
 
+尚未发布到 PyPI，先从 GitHub 安装：
+
 ```bash
-pipx install weaverward        # 或 uvx weaverward
+pipx install git+https://github.com/VulnDreamer/WeaverWard.git
 weaverward scan .              # 审计项目里的 MCP 配置与 Skill
 weaverward scan ~/.cursor/mcp.json
 weaverward scan . --format markdown --output report.md
+
+# 或免安装直接运行：
+uvx --from git+https://github.com/VulnDreamer/WeaverWard.git weaverward scan .
 ```
+
+也可以作为 Agent Skill 使用（仓库自带 [`SKILL.md`](SKILL.md)，让 Agent
+自查自己的工具面），或在 CI 里用 GitHub Action
+（`uses: VulnDreamer/WeaverWard@main`，输出 SARIF 接入 GitHub Code
+Scanning），细节见[英文 README](README.md)。
 
 ## 设计原则
 
@@ -38,9 +48,10 @@ weaverward scan . --format markdown --output report.md
 
 ## 状态
 
-早期开发中（v0.1 进行中）。五类规则已全部上线——`CFG-*`、`INJ-*`、
-`PERM-*`、`NAME-*` 与 `FLOW-*` 能力组合图，见[规则目录](docs/rules.md)；
-Skill 打包与 GitHub Action 在路上。
+v0.2.0。五类规则已全部上线——`CFG-*`、`INJ-*`、`PERM-*`、`NAME-*` 与
+`FLOW-*` 能力组合图，见[规则目录](docs/rules.md)。提供 CLI、Agent Skill
+（`SKILL.md`）与带 SARIF 输出的 GitHub Action，CI 覆盖 Python 3.10 与
+3.12。PyPI 发布在计划中，在此之前请按上面的方式从 GitHub 安装。
 
 ## 许可证
 

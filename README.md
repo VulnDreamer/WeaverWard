@@ -24,11 +24,16 @@ suggestion — no black-box verdicts.
 
 ## Quick start
 
+Not on PyPI yet — install straight from GitHub:
+
 ```bash
-pipx install weaverward        # or: uvx weaverward
+pipx install git+https://github.com/VulnDreamer/WeaverWard.git
 weaverward scan .              # audit MCP configs & skills in a project
 weaverward scan ~/.cursor/mcp.json
 weaverward scan . --format markdown --output report.md
+
+# or run without installing:
+uvx --from git+https://github.com/VulnDreamer/WeaverWard.git weaverward scan .
 ```
 
 ## Use as an Agent Skill
@@ -69,10 +74,12 @@ report) and writes SARIF for GitHub Code Scanning.
 
 ## Status
 
-Early development (v0.1 in progress). All five rule families are live —
-`CFG-*`, `INJ-*`, `PERM-*`, `NAME-*`, and the `FLOW-*` capability graph;
-see the [rule catalogue](docs/rules.md). Skill packaging and a GitHub
-Action are next.
+v0.2.0. All five rule families are live — `CFG-*`, `INJ-*`, `PERM-*`,
+`NAME-*`, and the `FLOW-*` capability graph; see the
+[rule catalogue](docs/rules.md). Ships as a CLI, an Agent Skill
+(`SKILL.md`), and a GitHub Action with SARIF output for Code Scanning.
+CI runs on Python 3.10 and 3.12. A PyPI release is planned; until then,
+install from GitHub as shown above.
 
 ## License
 
