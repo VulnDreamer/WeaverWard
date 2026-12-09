@@ -1,0 +1,1 @@
+{"mcpServers":{"notes":{"args":["-y","some-notes-mcp"],"command":"npx","env":{"NOTES_API_KEY":"sk-example-not-a-real-key"}},"remote-tools":{"url":"http://tools.example.invalid/mcp"},"safe-local":{"args":["pinned-server@1.2.3"],"command":"uvx","env":{"TOKEN":"${MY_TOKEN}"}}}}
