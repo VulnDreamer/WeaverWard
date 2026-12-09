@@ -38,7 +38,8 @@ weaverward scan . --format markdown --output report.md
 
 ## 状态
 
-早期开发中（v0.1 进行中），规则目录与威胁模型文档随首个版本发布。
+早期开发中（v0.1 进行中）。`CFG-*` 与 `INJ-*` 规则已上线，见
+[规则目录](docs/rules.md)；`PERM-*`、`NAME-*` 与 `FLOW-*` 能力组合图在路上。
 
 ## 许可证
 

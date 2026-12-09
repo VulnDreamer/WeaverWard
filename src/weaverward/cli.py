@@ -1,7 +1,8 @@
 """WeaverWard CLI.
 
-v0.1 scaffold: MCP config parsing + CFG-* configuration rules.
-INJ/PERM/NAME/FLOW rule families land incrementally; see PROJECT_PLAN.
+Inputs: MCP client configs (CFG-* rules), tools/list exports and skill
+documents (INJ-* rules), or a directory containing any of those.
+PERM/NAME/FLOW rule families land incrementally.
 
 Design constraints:
 - Fully offline. This module must never make a network call.
@@ -14,8 +15,12 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import dataclass, field
 from pathlib import Path
+
+from .findings import Finding, Report
+from .rules_inj import scan_text
+
+__all__ = ["Finding", "Report", "main", "scan_config", "scan_path"]
 
 SECRET_KEY_RE = re.compile(
     r"(api[_-]?key|access[_-]?token|auth|bearer|credential|password|passwd|"
@@ -25,22 +30,6 @@ SECRET_KEY_RE = re.compile(
 # Values that look like references rather than literal secrets.
 REFERENCE_RE = re.compile(r"^(\$\{[^}]+\}|\$[A-Z_][A-Z0-9_]*|<[^>]+>)$")
 PINNED_PKG_RE = re.compile(r"@\d+\.\d+\.\d+")
-
-
-@dataclass
-class Finding:
-    rule: str
-    severity: str  # high | medium | low
-    server: str
-    message: str
-    fix: str
-
-
-@dataclass
-class Report:
-    source: str
-    servers: list[str] = field(default_factory=list)
-    findings: list[Finding] = field(default_factory=list)
 
 
 def load_mcp_config(path: Path) -> dict[str, dict]:
@@ -158,17 +147,134 @@ def scan_config(path: Path) -> Report:
     return report
 
 
+def _tool_texts(tool: dict) -> list[tuple[str, str]]:
+    """(location, text) pairs for every agent-facing string in a tool."""
+    texts: list[tuple[str, str]] = []
+    if isinstance(tool.get("description"), str):
+        texts.append(("tool description", tool["description"]))
+    schema = tool.get("inputSchema") or tool.get("input_schema") or {}
+    if isinstance(schema, dict):
+        if isinstance(schema.get("description"), str):
+            texts.append(("input schema description", schema["description"]))
+        props = schema.get("properties")
+        if isinstance(props, dict):
+            for param, spec in props.items():
+                if isinstance(spec, dict) and isinstance(spec.get("description"), str):
+                    texts.append((f"parameter '{param}' description", spec["description"]))
+    return texts
+
+
+def scan_tools(path: Path, data: object) -> Report:
+    """Audit a tools/list export: {"tools": [...]} or a bare list."""
+    tools = data.get("tools") if isinstance(data, dict) else data
+    if not isinstance(tools, list):
+        raise ValueError("no tools list found")
+    report = Report(source=str(path))
+    for tool in tools:
+        if not isinstance(tool, dict):
+            continue
+        name = str(tool.get("name", "<unnamed>"))
+        report.servers.append(name)
+        for location, text in _tool_texts(tool):
+            report.findings.extend(scan_text(text, owner=name, location=location))
+    report.servers.sort()
+    return report
+
+
+def scan_document(path: Path) -> Report:
+    """Audit a skill / instruction document (SKILL.md and friends)."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    report = Report(source=str(path), servers=[path.name])
+    report.findings.extend(scan_text(text, owner=path.name, location="document"))
+    return report
+
+
+_CONFIG_NAMES = {
+    "mcp.json",
+    ".mcp.json",
+    "mcp_settings.json",
+    "claude_desktop_config.json",
+    "cline_mcp_settings.json",
+}
+
+
+def scan_path(path: Path) -> Report:
+    """Dispatch on file type; directories are scanned recursively."""
+    if path.is_dir():
+        merged = Report(source=str(path))
+        for child in sorted(path.rglob("*")):
+            if not child.is_file() or any(
+                part.startswith(".git") for part in child.parts
+            ):
+                continue
+            if child.name in _CONFIG_NAMES or child.name == "SKILL.md" or (
+                child.suffix == ".json"
+            ):
+                try:
+                    sub = scan_path(child)
+                except (OSError, ValueError, json.JSONDecodeError):
+                    continue
+                merged.servers.extend(sub.servers)
+                merged.findings.extend(sub.findings)
+        merged.servers = sorted(set(merged.servers))
+        return merged
+    if path.suffix.lower() in (".md", ".markdown", ".txt"):
+        return scan_document(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, dict) and any(
+        isinstance(data.get(k), dict) for k in ("mcpServers", "servers", "context_servers")
+    ):
+        return scan_config(path)
+    return scan_tools(path, data)
+
+
+_SEVERITY_PENALTY = {"high": 25, "medium": 10, "low": 3}
+
+
+def score(report: Report) -> int:
+    return max(
+        0, 100 - sum(_SEVERITY_PENALTY.get(f.severity, 0) for f in report.findings)
+    )
+
+
 def render_text(report: Report) -> str:
     lines = [
         f"WeaverWard scan — {report.source}",
-        f"servers: {len(report.servers)} ({', '.join(report.servers) or 'none'})",
+        f"targets: {len(report.servers)} ({', '.join(report.servers) or 'none'})",
+        f"score: {score(report)}/100",
         "",
     ]
     if not report.findings:
-        lines.append("No findings. (CFG rules only in this build.)")
+        lines.append("No findings.")
     for f in report.findings:
         lines.append(f"[{f.severity.upper()}] {f.rule} {f.server}: {f.message}")
+        if f.evidence:
+            lines.append(f'        evidence: "{f.evidence}"')
         lines.append(f"        fix: {f.fix}")
+    return "\n".join(lines)
+
+
+def render_markdown(report: Report) -> str:
+    lines = [
+        "# WeaverWard report",
+        "",
+        f"- Source: `{report.source}`",
+        f"- Targets: {', '.join(report.servers) or 'none'}",
+        f"- Score: **{score(report)}/100**",
+        "",
+    ]
+    if not report.findings:
+        lines.append("No findings.")
+    for f in report.findings:
+        lines.append(f"## [{f.severity.upper()}] {f.rule} — {f.server}")
+        lines.append("")
+        lines.append(f.message)
+        if f.evidence:
+            lines.append("")
+            lines.append(f"> {f.evidence}")
+        lines.append("")
+        lines.append(f"**Fix:** {f.fix}")
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -178,31 +284,42 @@ def main(argv: list[str] | None = None) -> int:
         description="Offline, explainable security auditor for AI agent tools.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    scan = sub.add_parser("scan", help="audit an MCP config file")
-    scan.add_argument("path", help="path to an MCP client config JSON")
-    scan.add_argument("--format", choices=("text", "json"), default="text")
+    scan = sub.add_parser(
+        "scan", help="audit an MCP config, tools/list export, skill, or directory"
+    )
+    scan.add_argument("path", help="file or directory to audit")
+    scan.add_argument(
+        "--format", choices=("text", "json", "markdown"), default="text"
+    )
+    scan.add_argument("--output", help="write the report to this file")
     args = parser.parse_args(argv)
 
     if args.command == "scan":
         try:
-            report = scan_config(Path(args.path))
+            report = scan_path(Path(args.path))
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             print(f"weaverward: cannot scan {args.path}: {exc}", file=sys.stderr)
             return 2
         if args.format == "json":
-            print(
-                json.dumps(
-                    {
-                        "source": report.source,
-                        "servers": report.servers,
-                        "findings": [vars(f) for f in report.findings],
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                )
+            rendered = json.dumps(
+                {
+                    "source": report.source,
+                    "servers": report.servers,
+                    "score": score(report),
+                    "findings": [vars(f) for f in report.findings],
+                },
+                ensure_ascii=False,
+                indent=2,
             )
+        elif args.format == "markdown":
+            rendered = render_markdown(report)
         else:
-            print(render_text(report))
+            rendered = render_text(report)
+        if args.output:
+            Path(args.output).write_text(rendered + "\n", encoding="utf-8")
+            print(f"report written to {args.output} (score {score(report)}/100)")
+        else:
+            print(rendered)
         return 1 if any(f.severity == "high" for f in report.findings) else 0
     return 0
 

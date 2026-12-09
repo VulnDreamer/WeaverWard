@@ -43,8 +43,9 @@ weaverward scan . --format markdown --output report.md
 
 ## Status
 
-Early development (v0.1 in progress). Rule catalogue and threat model docs
-land with the first release.
+Early development (v0.1 in progress). `CFG-*` and `INJ-*` rules are live;
+see the [rule catalogue](docs/rules.md). `PERM-*`, `NAME-*`, and the
+`FLOW-*` capability graph are next.
 
 ## License
 
