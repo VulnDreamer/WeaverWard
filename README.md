@@ -1,5 +1,7 @@
 # WeaverWard
 
+![Muse](assets/muse-cover.jpg)
+
 **Offline, explainable security auditor for AI agent tools — MCP configs, skills, and toxic capability flows. Zero upload.**
 
 [中文说明](README.zh-CN.md)
