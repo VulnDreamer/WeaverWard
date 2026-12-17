@@ -11,7 +11,16 @@ WeaverWard 只读取你指定的文件。扫描期间不联网、不启动 MCP �
 
 ## 先试一次安装预览
 
-安装需要 Python 3.10 及以上版本和 Git。下面的示例命令在克隆后的仓库根目录运行。
+有 Node.js 的话，可以直接从 npm 运行，无需先安装：
+
+```bash
+npx weaverward scan examples/candidate-tools.json
+npx weaverward whatif examples/benign-tools.json examples/candidate-tools.json
+```
+
+npm 包是一个薄启动器，实际运行的仍是 Python 本体，因此需要 Python 3.10 及以上版本，并装有 uv 或 pipx（或者已经装好的 WeaverWard）。
+
+也可以用 Python 安装：需要 Python 3.10 及以上版本和 Git。下面的示例命令在克隆后的仓库根目录运行。
 
 ```bash
 pipx install git+https://github.com/VulnDreamer/WeaverWard.git

@@ -13,7 +13,17 @@ of capabilities that deserve review.
 
 ## Try an installation preview
 
-Install with Python 3.10+ and Git. The example commands use files from this checkout.
+With Node.js, run it straight from npm — no install step:
+
+```bash
+npx weaverward scan examples/candidate-tools.json
+npx weaverward whatif examples/benign-tools.json examples/candidate-tools.json
+```
+
+The npm package is a thin launcher for the Python tool, so it still needs
+Python 3.10+ with uv or pipx available (or an existing WeaverWard install).
+
+Or install with Python 3.10+ and Git. The example commands use files from this checkout.
 
 ```bash
 pipx install git+https://github.com/VulnDreamer/WeaverWard.git
