@@ -14,8 +14,12 @@ inputs:
     description: Where to write SARIF (empty to skip)
     required: false
     default: "weaverward.sarif"
+  policy:
+    description: Optional client settings file for a single config or tool list
+    required: false
+    default: ""
   fail-on-high:
-    description: Fail the step on high severity (scan errors still fail)
+    description: Fail the step on high or critical severity (scan errors still fail)
     required: false
     default: "true"
   strict:
@@ -46,6 +50,7 @@ runs:
       shell: bash
       env:
         INPUT_PATH: ${{ inputs.path }}
+        POLICY_FILE: ${{ inputs.policy }}
         SARIF_FILE: ${{ inputs.sarif-file }}
         FAIL_HIGH: ${{ inputs.fail-on-high }}
         STRICT: ${{ inputs.strict }}
@@ -53,6 +58,7 @@ runs:
         PYTHONUTF8: "1"
       run: |
         args=()
+        if [[ -n "$POLICY_FILE" ]]; then args+=("--policy=$POLICY_FILE"); fi
         if [[ -n "$SARIF_FILE" ]]; then args+=("--sarif-output=$SARIF_FILE"); fi
         if [[ "$FAIL_HIGH" == "false" ]]; then args+=(--fail-on never); fi
         if [[ "$STRICT" == "true" ]]; then args+=(--strict); fi

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .audit import load_mcp_config, scan_config, scan_document, scan_tools, whatif
-from .findings import Finding, Report
+from .findings import SEVERITY, Finding, Report
 from .render import (
     render_json,
     render_markdown,
@@ -44,7 +44,7 @@ _FORMATS = {
     "markdown": render_markdown,
     "sarif": render_sarif,
 }
-_RANK = {"low": 1, "medium": 2, "high": 3, "never": 4}
+_RANK = {**SEVERITY, "never": 5}
 
 
 def _write(report: Report, args: argparse.Namespace):
@@ -53,6 +53,8 @@ def _write(report: Report, args: argparse.Namespace):
         print(_FORMATS[args.format](report))
         return
     inputs = {Path(file).resolve() for file in report.scanned}
+    if report.policy:
+        inputs.add(Path(report.policy).resolve())
     inputs.update(Path(s["file"]).absolute() for s in report.skipped)
     inputs.update(Path(file).absolute() for file in report.excluded)
     if len(set(p.resolve() for p in outputs)) < len(outputs):
@@ -95,6 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     preview.add_argument("baseline", type=Path)
     preview.add_argument("candidate", type=Path)
     for command in (scan, preview):
+        command.add_argument(
+            "--policy", type=Path, help="explicit MCP approval settings for a single scope"
+        )
         command.add_argument("--format", choices=_FORMATS, default="text")
         command.add_argument("--output", type=Path, help="write the primary report to this file")
         command.add_argument(
@@ -106,9 +111,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "scan":
-            report = scan_path(args.path, exclude=args.exclude, no_ignore=args.no_ignore)
+            report = scan_path(
+                args.path, exclude=args.exclude, no_ignore=args.no_ignore, policy=args.policy
+            )
         else:
-            report = whatif(args.baseline, args.candidate)
+            report = whatif(args.baseline, args.candidate, policy=args.policy)
         _write(report, args)
     except SCAN_ERRORS as exc:
         print(f"weaverward: {visible(reason(exc))}", file=sys.stderr)

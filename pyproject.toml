@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "weaverward"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = ["tomli>=2; python_version < '3.11'"]
 description = "Offline, explainable security auditor for AI agent tools — MCP configs, skills, and toxic capability flows. Zero upload."
 readme = "README.md"

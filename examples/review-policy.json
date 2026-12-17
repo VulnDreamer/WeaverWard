@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__inbox__read_email",
+      "mcp__workspace__read_file",
+      "mcp__outbox__send_message"
+    ],
+    "ask": ["mcp__outbox__send_message"]
+  }
+}

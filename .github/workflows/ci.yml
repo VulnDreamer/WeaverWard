@@ -40,6 +40,7 @@ jobs:
         shell: bash
         run: |
           weaverward scan examples/clean-tools.json --strict
+          weaverward scan examples/review-tools.json --policy examples/review-policy.json --strict
           weaverward scan . --strict --no-ignore --exclude examples
           code=0
           weaverward scan examples/toxic-tools.json || code=$?
@@ -48,10 +49,11 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         uses: ./
         with:
-          path: examples/toxic-tools.json
+          path: examples/review-tools.json
+          policy: examples/review-policy.json
           fail-on-high: "false"
           strict: "true"
       - name: Confirm the Action reported a flow
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: |
-          python -c "import json; run = json.load(open('weaverward.sarif'))['runs'][0]; assert any(r['ruleId'] == 'FLOW-001' for r in run['results'])"
+          python -c "import json; run = json.load(open('weaverward.sarif'))['runs'][0]; assert any(r['ruleId'] == 'FLOW-004' and r['properties']['approval'] == 'gated' and r['codeFlows'] for r in run['results'])"

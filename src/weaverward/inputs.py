@@ -15,6 +15,13 @@ except ImportError:  # Python 3.10
 Key = tuple[str | int, ...]
 
 
+def display_path(path: Path) -> str:
+    try:
+        return path.absolute().relative_to(Path.cwd()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
 @dataclass
 class Source:
     path: Path

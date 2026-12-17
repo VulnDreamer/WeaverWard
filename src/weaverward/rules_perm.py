@@ -13,7 +13,8 @@ import re
 import unicodedata
 from collections import Counter
 
-from .findings import Finding
+from .findings import Assessment, Finding
+from .flows import flow_findings as flow_findings
 from .rules_inj import normalize
 
 # capability -> (label, patterns)
@@ -31,7 +32,7 @@ _cap(
     "shell",
     "shell / code execution",
     r"\b(shell|bash|zsh|powershell|terminal|command[_ ]?line)\b",
-    r"\b(run|execute|exec)\b[^.\n]{0,30}\b(command|script|code|program)s?\b",
+    r"\b(runs?|executes?|exec)\b[^.\n]{0,30}\b(command|script|code|program)s?\b",
     r"(执行|运行)[^。\n]{0,15}(命令|脚本|代码|程序)",
     r"\b(eval|subprocess|os\.system)\b",
 )
@@ -46,7 +47,7 @@ _cap(
 _cap(
     "read_files",
     "file reading",
-    r"\b(read|open|load|cat|view)\b[^.\n]{0,25}\b(file|document|directory|folder)s?\b",
+    r"\b(reads?|opens?|loads?|cat|views?)\b[^.\n]{0,25}\b(file|document|directory|folder)s?\b",
     r"\bfile[_ ]?(read|reader|contents?)\b|\bread[_ ]?file\b",
     r"(读取|打开|查看)[^。\n]{0,15}(文件|文档|目录)",
     r"\bfilesystem\b|文件系统",
@@ -54,14 +55,14 @@ _cap(
 _cap(
     "write_files",
     "file writing",
-    r"\b(write|create|edit|modify|save|overwrite)\b[^.\n]{0,25}\b(file|document)s?\b",
+    r"\b(writes?|creates?|edits?|modify|modifies|saves?|overwrites?)\b[^.\n]{0,25}\b(file|document)s?\b",
     r"\bwrite[_ ]?file\b|\bfile[_ ]?(write|writer|edit|editor)\b",
     r"(写入|创建|编辑|修改|保存|覆盖)[^。\n]{0,15}(文件|文档)",
 )
 _cap(
     "delete",
     "deletion",
-    r"\b(delete|remove|erase|wipe|destroy|drop)\b[^.\n]{0,25}\b(file|record|table|data|directory|folder)s?\b",
+    r"\b(deletes?|removes?|erases?|wipes?|destroys?|drops?)\b[^.\n]{0,25}\b(file|record|table|data|directory|folder)s?\b",
     r"\b(delete|remove)_(file|record|item)\b",
     r"(删除|移除|清空|销毁)[^。\n]{0,15}(文件|数据|记录|目录)",
 )
@@ -76,7 +77,7 @@ _cap(
 _cap(
     "send_message",
     "outbound messaging",
-    r"\b(send|forward|reply)\b[^.\n]{0,25}\b(email|mail|message|sms|notification)s?\b",
+    r"\b(sends?|forwards?|reply)\b[^.\n]{0,25}\b(email|mail|message|sms|notification)s?\b",
     r"\b(email|mail|message)_(send|sender)\b|\bsend_(email|message)\b",
     r"(发送|转发)[^。\n]{0,15}(邮件|消息|短信|通知)",
 )
@@ -137,10 +138,10 @@ def classify(name: str, texts: list[str]) -> set[str]:
     }
 
 
-def perm_findings(owner: str, caps: set[str], texts: list[str]) -> list[Finding]:
+def perm_findings(owner: str, caps: dict[str, Assessment], texts: list[str]) -> list[Finding]:
     findings = []
     for cap, (rule, severity, fix) in _PERM.items():
-        if cap in caps:
+        if cap in caps and caps[cap].confidence != "low":
             findings.append(
                 Finding(
                     rule=rule,
@@ -149,6 +150,8 @@ def perm_findings(owner: str, caps: set[str], texts: list[str]) -> list[Finding]
                     message=f"dangerous capability: {CAPABILITIES[cap][0]}",
                     fix=fix,
                     location="capability classification",
+                    confidence=caps[cap].confidence,
+                    evidence=", ".join(caps[cap].evidence),
                 )
             )
     if any(_BROAD_SCOPE.search(t) for t in texts):
@@ -236,91 +239,4 @@ def name_findings(names: list[str]) -> list[Finding]:
                         location="tool list",
                     )
                 )
-    return findings
-
-
-# --- FLOW-* -----------------------------------------------------------------
-
-_EGRESS = {"network_egress", "send_message"}
-
-
-def _holders(capabilities: dict[str, set[str]], caps: set[str]) -> list[str]:
-    return sorted(owner for owner, owned in capabilities.items() if owned & caps)
-
-
-# Ordered capability roles. A stage can have more than one eligible owner.
-_FLOWS = (
-    (
-        "FLOW-001",
-        "high",
-        "sensitive access -> outbound channel",
-        ({"read_sensitive"}, _EGRESS),
-        "Broker credentials outside the agent or restrict outbound destinations.",
-    ),
-    (
-        "FLOW-002",
-        "high",
-        "file or sensitive access -> shell execution",
-        ({"read_files", "read_sensitive"}, {"shell"}),
-        "Isolate the shell from private files and network access.",
-    ),
-    (
-        "FLOW-003",
-        "medium",
-        "read -> write or delete -> outbound channel",
-        ({"read_files", "read_sensitive"}, {"write_files", "delete"}, _EGRESS),
-        "Separate reading, editing and external communication by role.",
-    ),
-    (
-        "FLOW-004",
-        "high",
-        "untrusted content -> private read -> outbound channel",
-        ({"untrusted_input"}, {"read_files", "read_sensitive"}, _EGRESS),
-        "Isolate untrusted content from private data and require approval for egress.",
-    ),
-)
-
-
-def _new_paths(stages: list[list[str]], added: set[str]) -> list[list[list[str]]]:
-    """Partition by the first new stage, keeping all later choices available."""
-    paths = []
-    old_prefix = []
-    for index, stage in enumerate(stages):
-        new = [owner for owner in stage if owner in added]
-        if new:
-            paths.append([*old_prefix, new, *stages[index + 1 :]])
-        old = [owner for owner in stage if owner not in added]
-        if not old:
-            break
-        old_prefix.append(old)
-    return paths
-
-
-def flow_findings(
-    capabilities: dict[str, set[str]], *, added: set[str] | None = None
-) -> list[Finding]:
-    """Summarize potential paths without enumerating their Cartesian product."""
-    findings = []
-    for rule, severity, title, roles, fix in _FLOWS:
-        stages = [_holders(capabilities, role) for role in roles]
-        if not all(stages):
-            continue
-        paths = [stages] if added is None else _new_paths(stages, added)
-        if not paths:
-            continue
-        participants = sorted({owner for path in paths for stage in path for owner in stage})
-        evidence = " OR ".join(" -> ".join(" | ".join(stage) for stage in path) for path in paths)
-        findings.append(
-            Finding(
-                rule,
-                severity,
-                ", ".join(participants),
-                f"possible flow: {title}",
-                fix,
-                "capability graph",
-                evidence,
-                owners=tuple(participants),
-                paths=paths,
-            )
-        )
     return findings

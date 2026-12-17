@@ -5,7 +5,7 @@ Evidence is limited to a match, path or description of what triggered the check.
 WeaverWard omits raw config arguments, header values and inline commands from
 messages. Treat paths, labels and other matched text as untrusted data.
 
-A complete scan starts at 100. A high finding deducts 25, medium 10 and low 3,
+A complete scan starts at 100. Critical findings deduct 40, high 25, medium 10 and low 3,
 down to a minimum of zero. Repeated hits on the same rule, file, scope and target
 count once toward the score. The report keeps each diagnostic location.
 Incomplete scans have a null JSON score. A clean result only covers supported
@@ -58,6 +58,48 @@ context before acting on a match. A server label may exaggerate its access.
 | PERM-003 | medium | Deletion |
 | PERM-004 | medium | File writing |
 | PERM-005 | medium | Unbounded filesystem scope claimed in a description |
+| PERM-006 | medium | A read-only annotation conflicts with a write or deletion signal |
+
+**Confidence.** One name, description, title, launcher or remote transport signal
+is medium. A name plus a description, or either plus a recognized typed parameter,
+is high. A known shell executable or recognized package name also gets high
+confidence. Package matching covers the filesystem and fetch server package
+names in `capabilities.py`. This is a heuristic and does not verify package origin.
+Parameter-only, argument-only or open-world hints are low. Multiple aliases for
+one signal never count as corroboration. Low evidence may contribute to a FLOW
+but cannot alone trigger PERM-001 through PERM-004 or APP-001.
+
+Input properties are inspected recursively. Path, command, URL and recipient
+fields must be strings to count. Read-only and destructive hints provide context
+for existing signals. Open-world hints can add weak egress evidence. Treat all
+[MCP annotations](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations)
+as unverified metadata.
+
+## APP
+
+APP-001 is high when a non-weak shell, credential, deletion or write capability
+has an explicit automatic approval. A blocked target stays in the inventory
+with its evidence and config diagnostics. It cannot contribute to a FLOW.
+
+Use `--policy FILE` with one config, one tool list or both sides of `whatif`.
+Bind tool names with `mcp__<server>__<tool>` or the optional `server` label.
+Only the client config and explicit policy supply permissions. An exported
+tool list cannot grant or deny its own permissions. Policy files are read as
+settings only. Audit the policy separately to check its launcher settings.
+
+| Source | Interpreted settings |
+|---|---|
+| [Claude Code](https://code.claude.com/docs/en/permissions) | `permissions.deny`, `ask`, `allow`. Exact MCP names and shell-style tool globs. Allow patterns need a literal `mcp__<server>__` prefix. |
+| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | `trust: true`, `includeTools` and `excludeTools`. Exclusion wins. |
+| [Roo-style lists](https://github.com/RooCodeInc/Roo-Code/blob/main/apps/docs/docs/features/mcp/using-mcp-in-roo.mdx) and other clients | `alwaysAllow` and `autoApprove` recognize exact tool names in arrays or a true server flag. Their effect may require global auto-approval to be enabled. |
+| [Codex settings](https://developers.openai.com/codex/config-reference/) | `enabled_tools`, `disabled_tools`, `default_tools_approval_mode` and `tools.<name>.approval_mode`. The per-tool mode overrides the default. The model treats `approve` as auto, `prompt` as manual and conditional modes as unknown. Explicit `auto_review` makes a prompt unknown. |
+
+Server `disabled: true` and `enabled: false` block participation. Across matched
+settings WeaverWard prioritizes a block, then an explicit prompt, then an
+unresolved subset, then auto-approval. A list without a tool identity cannot
+establish blanket permission. A false shortcut or missing rule alone leaves the
+decision unknown. This model does not evaluate client sessions, external policy
+inheritance or classifier-driven decisions.
 
 ## NAME
 
@@ -82,13 +124,33 @@ data dependencies, successful execution or client authorization.
 | FLOW-004 | high | Untrusted content → file or sensitive access → outbound channel |
 
 An outbound channel may be network access or messaging. Untrusted input includes
-retrieved pages, mail, issues and chat messages. A literal server-level
-`autoApprove: true` is shown as context only. Per-tool lists, inherited policies,
-disabled states and runtime approval prompts are not evaluated.
+retrieved pages, mail, issues and chat messages. The table gives the base
+severity. The graph models agent-mediated influence, mutation, command input
+and data transfer. A closed input schema with no fields or only constant and
+single-choice fields cannot serve as a variable destination. Ambiguous schemas
+remain eligible. A reader can still be invoked in response to untrusted content.
 
-The JSON `paths` field contains alternatives, each with ordered stages of eligible
-owners. In text, `|` separates owners at one stage and `OR` separates alternative
-paths. `whatif` groups paths by the first stage supplied by an added owner. This
-covers combinations involving new tools without repeating baseline-only paths
-or expanding every possible sequence. SARIF points to a participating owner,
-preferring an added owner in previews.
+| Approval across the steps | Severity for FLOW-001, 002, 004 | Severity for FLOW-003 |
+|---|---|---|
+| All automatic | critical | high |
+| All manual | low | low |
+| At least one manual, other steps differ | medium | medium |
+| Unknown or partial, no manual gate | high | medium |
+
+The weakest step sets path confidence. Low confidence caps a high-base path
+at medium and reduces a medium-base or manually gated path to low. Each FLOW
+takes the highest severity of its paths. Other rules remain independent.
+A low-severity path can therefore coexist with a high-severity PERM finding.
+
+JSON `paths` encodes all choices by stage. `chains` groups paths by confidence
+and approval, with an exact count and one example per group. The example's
+`boundary` records same-server, cross-server or unknown identity. Cross-server
+examples are preferred at equal risk. The grouping avoids enumerating all
+combinations. `whatif` includes only paths containing an added owner. SARIF
+`codeFlows` and text show the representative paths.
+
+`review_gate` selects the smallest set of owners at a single stage covering all
+fully automatic paths of this rule, preferring a later stage on ties. Prompting
+for all those owners would add a gate to each such path under the same model.
+This is a per-rule recommendation. It does not solve a global minimum cut,
+change a policy or guarantee that a real client will prompt.

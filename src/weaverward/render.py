@@ -12,10 +12,10 @@ from pathlib import Path
 from urllib.parse import quote
 
 from . import __version__
-from .findings import Report
+from .findings import Chain, Report
 
-_PENALTY = {"high": 25, "medium": 10, "low": 3}
-_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
+_PENALTY = {"critical": 40, "high": 25, "medium": 10, "low": 3}
+_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note"}
 _HOME = "https://github.com/VulnDreamer/WeaverWard"
 
 
@@ -81,10 +81,31 @@ def _human(report: Report, markdown: bool) -> str:
         lines.append(bullet + f"skipped: {show(skip['file'])} ({show(skip['reason'])})")
     if report.excluded:
         lines.append(bullet + "excluded: " + ", ".join(map(show, report.excluded)))
+    if report.policy:
+        lines.append(bullet + "policy: " + show(report.policy))
+    if report.fixed_inputs:
+        lines.append(
+            bullet
+            + "fixed inputs (excluded as variable destinations): "
+            + show(", ".join(report.fixed_inputs))
+        )
     if report.capabilities:
         lines.extend(["", "## Capabilities" if markdown else "capabilities:", ""])
         for owner, caps in sorted(report.capabilities.items()):
-            lines.append((bullet or "  ") + f"{show(owner)}: {', '.join(caps) or 'none inferred'}")
+            approval = report.approvals.get(owner)
+            info = report.capability_details.get(owner, {})
+            items = [
+                f"{cap} [{info[cap].confidence} via {', '.join(info[cap].evidence)}]"
+                if cap in info
+                else cap
+                for cap in caps
+            ]
+            label = f"{owner}: {', '.join(items) or 'none inferred'}"
+            if approval:
+                label += f" | approval: {approval.state} ({approval.reason})"
+                if approval.file:
+                    label += f" at {approval.file}:{approval.line}"
+            lines.append((bullet or "  ") + show(label))
     if not report.findings and report.complete:
         lines.extend(["", "No new findings." if report.added else "No findings."])
     for f in report.findings:
@@ -95,7 +116,18 @@ def _human(report: Report, markdown: bool) -> str:
         lines.extend(
             ["", ("## " if markdown else "") + title, "", bullet + where + " — " + show(f.message)]
         )
-        if f.evidence:
+        if f.confidence:
+            lines.append((bullet or "  ") + "confidence: " + f.confidence)
+        for chain in f.chains:
+            trace = _trace(chain)
+            lines.append((bullet or "  ") + show(trace))
+        if f.review_gate:
+            lines.append(
+                (bullet or "  ")
+                + "gate all automatic paths by prompting for: "
+                + show(", ".join(f.review_gate))
+            )
+        if f.evidence and not f.chains:
             lines.append((bullet or "  ") + "evidence: " + show(f.evidence))
         lines.append((bullet or "  ") + "fix: " + show(f.fix))
     return "\n".join(lines)
@@ -114,6 +146,39 @@ def _uri(file: str) -> str:
     if path.is_absolute():
         return path.as_uri()
     return quote(path.as_posix(), safe="/")
+
+
+def _trace(chain: Chain) -> str:
+    first = chain.steps[0]
+    path = f"{first.owner} [{first.approval.state}]"
+    for edge, step in zip(chain.edges, chain.steps[1:], strict=True):
+        path += f" -({edge})-> {step.owner} [{step.approval.state}]"
+    return (
+        f"{chain.severity} / {chain.approval} / {chain.confidence} confidence "
+        f"({chain.count} {'path' if chain.count == 1 else 'paths'}, example {chain.boundary}): {path}"
+    )
+
+
+def _code_flow(chain: Chain) -> dict:
+    locations = []
+    for index, step in enumerate(chain.steps):
+        action = "source" if not index else chain.edges[index - 1]
+        label = (
+            f"{action}: {step.owner} ({step.capability}, {step.confidence}, {step.approval.state})"
+        )
+        locations.append(
+            {
+                "executionOrder": index + 1,
+                "location": {
+                    "message": {"text": visible(label)},
+                    "physicalLocation": {
+                        "artifactLocation": {"uri": _uri(step.file)},
+                        "region": {"startLine": step.line},
+                    },
+                },
+            }
+        )
+    return {"message": {"text": visible(_trace(chain))}, "threadFlows": [{"locations": locations}]}
 
 
 def render_sarif(report: Report) -> str:
@@ -152,6 +217,11 @@ def render_sarif(report: Report) -> str:
                 ],
             }
         )
+        results[-1]["properties"] = {"severity": f.severity, "confidence": f.confidence}
+        if f.chains:
+            results[-1]["codeFlows"] = [_code_flow(chain) for chain in f.chains]
+            results[-1]["properties"]["approval"] = f.chains[0].approval
+            results[-1]["properties"]["reviewGate"] = f.review_gate
     notes = [
         {"level": "warning", "message": {"text": visible(f"Skipped {s['file']}: {s['reason']}")}}
         for s in report.skipped
@@ -175,6 +245,13 @@ def render_sarif(report: Report) -> str:
             "excluded": report.excluded,
             "unrelated": report.unrelated,
             "added": report.added,
+            "policy": report.policy,
+            "fixedInputs": report.fixed_inputs,
+            "approvals": {k: asdict(v) for k, v in report.approvals.items()},
+            "capabilityDetails": {
+                name: {cap: asdict(a) for cap, a in details.items()}
+                for name, details in report.capability_details.items()
+            },
         },
         "results": results,
     }

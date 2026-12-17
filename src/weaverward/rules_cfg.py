@@ -6,9 +6,9 @@ import re
 from collections.abc import Callable
 from urllib.parse import parse_qsl, urlsplit
 
+from .capabilities import assess
 from .findings import Finding
 from .rules_inj import scan_text
-from .rules_perm import classify
 
 _SECRET_KEY = re.compile(
     r"api[_-]?key|access[_-]?token|^key$|auth(?:orization)?$|bearer|credential|password|passwd|"
@@ -250,20 +250,23 @@ def check_server(name: str, cfg: dict, *, line: Callable[..., int] = lambda *_: 
     return findings
 
 
-def server_capabilities(name: str, cfg: dict) -> tuple[set[str], list[str]]:
+def server_capabilities(name: str, cfg: dict):
     command, args = _launcher(cfg)
-    # Never infer credential access from a URL query or from secret option values.
-    hints = [
-        command,
-        *(
-            arg
-            for arg in args
-            if not arg.startswith("-") and not _SECRET_VALUE.search(arg) and "://" not in arg
-        ),
-    ]
-    caps = classify(name, hints)
-    if command in _SHELLS:
-        caps.add("shell")
-    if cfg.get("url") or any("://" in arg for arg in args):
-        caps.add("network_egress")
-    return caps, hints
+    # Omit values following secret flags, URLs and key/value assignments.
+    hints = tuple(
+        arg
+        for i, arg in enumerate(args)
+        if not arg.startswith("-")
+        and not _SECRET_VALUE.search(arg)
+        and "://" not in arg
+        and ("=" not in arg or "==" in arg)
+        and not (i and args[i - 1].startswith("-") and _SECRET_KEY.search(args[i - 1]))
+    )
+    return assess(
+        name,
+        [],
+        launcher=command,
+        arguments=hints,
+        shell=command in _SHELLS,
+        remote=bool(cfg.get("url")) or any("://" in arg for arg in args),
+    )

@@ -82,10 +82,12 @@ def _link(path: Path) -> bool:
     )
 
 
-def _file(path: Path) -> Report:
+def _file(path: Path, policy: Path | None = None) -> Report:
     if _document(path) or path.suffix.lower() in {".md", ".markdown", ".txt", ".mdc"}:
+        if policy:
+            raise ValueError("--policy requires a config or tool list")
         return scan_document(path)
-    return audit(load_source(path))
+    return audit(load_source(path), policy=policy)
 
 
 def _matches(relative: Path, patterns: list[str]) -> bool:
@@ -96,10 +98,14 @@ def _matches(relative: Path, patterns: list[str]) -> bool:
     return False
 
 
-def scan_path(path: Path, *, exclude=(), no_ignore: bool = False) -> Report:
+def scan_path(
+    path: Path, *, exclude=(), no_ignore: bool = False, policy: Path | None = None
+) -> Report:
     """Single-file scans always bypass directory ignore patterns."""
     if not path.is_dir():
-        return _file(path)
+        return _file(path, policy)
+    if policy:
+        raise ValueError("select one file for --policy to avoid applying settings across projects")
 
     report = Report(str(path))
     patterns = list(exclude)
@@ -159,6 +165,10 @@ def scan_path(path: Path, *, exclude=(), no_ignore: bool = False) -> Report:
                 report.servers.append(label)
                 if owner in sub.capabilities:
                     report.capabilities[label] = sub.capabilities[owner]
+                    report.capability_details[label] = sub.capability_details[owner]
+                    report.approvals[label] = sub.approvals[owner]
+                    if owner in sub.fixed_inputs:
+                        report.fixed_inputs.append(label)
         dirs.sort()
     report.findings.sort(key=lambda f: (f.file, f.line))
     return report

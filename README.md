@@ -40,6 +40,33 @@ It reports candidate findings and new combinations, even if an older path trigge
 the same rule. Names must be disjoint. Neither input is changed. The preview score
 covers the additions only.
 
+## Review approval settings
+
+Use an exported inventory and a separate client settings file. The example
+compares the same tools before and after an explicit confirmation rule.
+
+```bash
+weaverward scan examples/review-tools.json
+weaverward scan examples/review-tools.json --policy examples/review-policy.json
+```
+
+The first scan reports a high-severity path from incoming email through a file
+reader to an outbound message. The second identifies the manual confirmation
+on the last step and rates that path medium. If all three calls are explicitly
+approved, it becomes critical. The scanner recommends a set of tools to gate
+all fully automatic paths for that rule. It never edits the policy.
+
+Each capability has a confidence level and a list of supporting signals.
+Each path has a separate severity, which also considers approval settings.
+JSON keeps `capabilities` and `paths` and adds `capability_details`, `approvals`,
+`chains` and `review_gate`. SARIF includes ordered `codeFlows`.
+
+Use `mcp__server__tool` names, or provide a `server` string on the export or
+each tool. Apply `--policy` to one scope or a `whatif` comparison. The scanner
+does not search home directories for settings. See the [policy rules](docs/rules.md#app)
+for supported fields and precedence. An approval is a static inference. Global
+toggles, reviewer decisions and runtime enforcement may differ.
+
 ## Scan a project
 
 ```bash
@@ -65,7 +92,7 @@ glob per line to `.weaverwardignore` at the scan root, or repeat `--exclude`.
 A slash selects a root-relative path, other patterns match basenames. `*` can
 span slashes. Blank lines and lines starting with `#` are ignored. Direct file
 scans bypass exclusions. Use `--no-ignore` when reviewing untrusted changes.
-This repository excludes four intentional risk fixtures during its root scan.
+This repository excludes five intentional risk fixtures during its root scan.
 Run `weaverward scan examples` to include them.
 
 ### Coverage and exit codes
@@ -79,7 +106,7 @@ writes an additional report from the same scan.
 | Exit | Meaning |
 |---|---|
 | 0 | No finding meets the selected threshold. |
-| 1 | At least one finding meets `--fail-on high` (default), `medium` or `low`. |
+| 1 | At least one finding meets `--fail-on critical`, `high` (default), `medium` or `low`. |
 | 2 | Input, output or usage error. With `scan --strict`, skipped inputs or zero scanned files also return 2. |
 
 `--fail-on never` disables exit 1. It preserves errors. Injection checks recognize
@@ -95,13 +122,15 @@ steps:
   - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
   - uses: VulnDreamer/WeaverWard@main
     with:
-      path: .github/copilot-instructions.md
+      path: tools.json
+      policy: settings.json
       strict: "true"
       no-ignore: "true"
       sarif-file: weaverward.sarif
 ```
 
-Set `path` to a file or project directory that exists in your repository. Pin
+Set `path` to a file or project directory that exists in your repository.
+Omit `policy` for a directory or a standalone scan. Pin
 WeaverWard to a reviewed commit for production workflows. The Action writes SARIF
 locally by default. Use `sarif-file: ""` to disable it or `fail-on-high: "false"`
 to report findings without failing the step. Uploading SARIF to Code Scanning
@@ -115,4 +144,4 @@ python -m pytest -q
 ruff check src tests
 ```
 
-v0.3.0 · MIT · [License](LICENSE)
+v0.4.0 · MIT · [License](LICENSE)

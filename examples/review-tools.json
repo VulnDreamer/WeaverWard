@@ -1,0 +1,28 @@
+{
+  "tools": [
+    {
+      "server": "inbox",
+      "name": "read_email",
+      "description": "Read email from the incoming queue.",
+      "annotations": {"readOnlyHint": true}
+    },
+    {
+      "server": "workspace",
+      "name": "read_file",
+      "description": "Read a file from the workspace.",
+      "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}}
+    },
+    {
+      "server": "outbox",
+      "name": "send_message",
+      "description": "Send a message to a specified recipient.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recipient": {"type": "string"},
+          "body": {"type": "string"}
+        }
+      }
+    }
+  ]
+}

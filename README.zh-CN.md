@@ -34,6 +34,21 @@ FLOW-004  fetch_page -> search_files | vault_lookup -> fetch_page
 预览只报告新增工具本身的问题和它参与的新组合。即使同一条规则以前命中过，也会展示新路径。
 预览分数只针对本次新增内容。
 
+## 审批设置如何改变风险
+
+用下面两条命令检查同一份工具清单。
+
+```bash
+weaverward scan examples/review-tools.json
+weaverward scan examples/review-tools.json --policy examples/review-policy.json
+```
+
+第一条命令识别出「读邮件 → 读取本地文件 → 发送消息」的高风险路径。第二条命令加载审批配置，发现外发前必须确认，该路径降为中风险。如果三步都明确自动批准，风险升为严重。报告还会列出一组建议改为人工确认的工具，可覆盖该规则下的全部自动路径。扫描器不会修改审批设置。
+
+**能力置信度**反映证据有多充分，**路径严重度**还取决于审批状态。JSON 保留 `capabilities` 和 `paths`，新增 `capability_details`、`approvals`、`chains` 和 `review_gate`。SARIF 的 `codeFlows` 可逐步定位工具定义。
+
+导出文件可使用 `mcp__服务器名__工具名`，也可在导出对象或单个工具上添加字符串字段 `server`。`--policy` 只适用于单一范围的配置、工具清单或 `whatif` 比较。程序不会自行搜索用户目录。支持的字段与优先级见[审批规则](docs/rules.md#app)。客户端全局开关、审批人和实际运行环境仍可能改变最终决定。
+
 ## 扫描项目
 
 ```bash
@@ -56,7 +71,7 @@ weaverward scan ~/.cursor/mcp.json --format json
 也可以重复使用 `--exclude`。带斜杠的模式匹配根目录相对路径，其余匹配文件名或目录名。
 `*` 可以跨目录，空行和以 `#` 开头的行会被忽略。直接指定文件时不应用排除规则。
 检查不受信任的改动时建议加 `--no-ignore`，防止项目自己隐藏检查目标。
-本仓库只在根目录扫描时排除四份故意带风险的测试样例。运行 `weaverward scan examples` 可以单独检查它们。
+本仓库只在根目录扫描时排除五份故意带风险的测试样例。运行 `weaverward scan examples` 可以单独检查它们。
 
 ### 如何读报告
 
@@ -67,7 +82,7 @@ weaverward scan ~/.cursor/mcp.json --format json
 | 退出码 | 含义 |
 |---|---|
 | 0 | 没有达到当前阻断等级的发现。默认模式仍需检查跳过记录。 |
-| 1 | 至少一项达到 `--fail-on` 指定的等级。默认为 `high`，也可选 `medium` 或 `low`。 |
+| 1 | 至少一项达到 `--fail-on` 指定的等级。默认为 `high`，也可选 `critical`、`medium` 或 `low`。 |
 | 2 | 参数、输入或输出错误。`scan --strict` 遇到跳过文件或未检查任何文件时也会返回 2。 |
 
 `--fail-on never` 只关闭风险等级引起的失败，仍会保留错误。注入规则支持中英文，说明和修复建议为英文。
@@ -75,9 +90,9 @@ weaverward scan ~/.cursor/mcp.json --format json
 
 ## GitHub Action
 
-[英文示例](README.md#github-action)展示了如何在 CI 运行。`path` 可指定单个文件或项目目录。
+[英文示例](README.md#github-action)展示了如何在 CI 运行。`path` 可指定单个文件或项目目录。扫描单个配置或工具清单时，可通过 `policy` 指定审批文件。
 建议在正式工作流中固定经过审查的提交。默认在运行器本地写出 `weaverward.sarif`。
 设置 `sarif-file: ""` 可关闭输出，`fail-on-high: "false"` 允许只报告风险。
 将报告上传到 Code Scanning 需要另行配置。
 
-v0.3.0 · [MIT 许可证](LICENSE)
+v0.4.0 · [MIT 许可证](LICENSE)
