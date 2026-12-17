@@ -1,58 +1,83 @@
 # WeaverWard
 
-**本地优先、零上传、可解释的 AI Agent 工具安全审计器 —— 扫描 MCP 配置、Skill 与危险能力组合。**
+![Muse](assets/muse-cover.jpg)
 
-[English](README.md)
+**安装新工具前，在本地检查 MCP 配置、Agent 指令和工具定义。**
 
-AI Agent 会把工具描述、Skill 和 MCP 服务器配置当作可信指令加载。一段被投毒的
-工具描述，就可能诱导 Agent 读取凭据文件并外发——甚至在工具被调用之前就已触发。
-WeaverWard 在**本地**审计这层攻击面：你扫描的任何内容都不会离开你的机器。
+[English](README.md) · [规则目录](docs/rules.md) · [Agent Skill](SKILL.md)
 
-## 检查什么
+WeaverWard 只读取你指定的文件。扫描期间不联网、不启动 MCP 服务，也不会修改配置。
+它能查找可疑指令、明文凭据、危险启动方式和容易混淆的工具名，还能分析多个工具一起使用时可能产生的风险。
 
-| 规则族 | 覆盖 |
-|---|---|
-| `INJ-*` | 工具/参数描述与 Skill 中的提示注入话术（中英双语） |
-| `PERM-*` | 危险权限：任意文件访问、Shell 执行、网络外发、凭据目录 |
-| `CFG-*` | 配置风险：明文密钥、远程服务器无认证、`npx -y` 未固定版本、命令注入面 |
-| `NAME-*` | 工具名遮蔽与跨服务器仿冒同名 |
-| `FLOW-*` | **危险能力组合**：单个看都合理、拼起来构成外传链的工具组合（敏感源 → 执行 → 外发） |
+## 先试一次安装预览
 
-每条发现都带规则 ID、证据片段、风险等级和修复建议，不搞黑盒判定。
-
-## 快速开始
-
-尚未发布到 PyPI，先从 GitHub 安装：
+安装需要 Python 3.10 及以上版本和 Git。下面的示例命令在克隆后的仓库根目录运行。
 
 ```bash
 pipx install git+https://github.com/VulnDreamer/WeaverWard.git
-weaverward scan .              # 审计项目里的 MCP 配置与 Skill
-weaverward scan ~/.cursor/mcp.json
-weaverward scan . --format markdown --output report.md
-
-# 或免安装直接运行：
-uvx --from git+https://github.com/VulnDreamer/WeaverWard.git weaverward scan .
+weaverward scan examples/candidate-tools.json
+weaverward whatif examples/benign-tools.json examples/candidate-tools.json
 ```
 
-也可以作为 Agent Skill 使用（仓库自带 [`SKILL.md`](SKILL.md)，让 Agent
-自查自己的工具面），或在 CI 里用 GitHub Action
-（`uses: VulnDreamer/WeaverWard@main`，输出 SARIF 接入 GitHub Code
-Scanning），细节见[英文 README](README.md)。
+候选工具 `fetch_page` 能抓取网页，单独检查时没有告警。原来的工具集可以搜索文件、读取凭据库。
+加入抓取工具后，`whatif` 会列出两条可能的路径，并返回退出码 1。
 
-## 设计原则
+```text
+FLOW-001  vault_lookup -> fetch_page
+FLOW-004  fetch_page -> search_files | vault_lookup -> fetch_page
+```
 
-- **零上传**：规则引擎全离线运行，安全工具不该把你的配置送上别人的服务器。
-- **可解释**：确定性规则 + 可见证据，相同输入相同结论。
-- **看组合**：风险藏在能力如何拼装，而不只是单个工具。
-- **双语**：中英注入话术规则与双语报告。
+`|` 表示同一步可用的不同工具。审查时，可以先确认搜索范围是否包含私人文件，再检查抓取工具允许访问哪些域名。
+这些路径来自静态推断，无法证明发生过数据外传，也无法确定客户端实际执行了哪些审批。
 
-## 状态
+`whatif 现有配置 候选配置` 的两个文件各自只能包含一组服务或一份工具列表，名称不能跨文件重复。
+预览只报告新增工具本身的问题和它参与的新组合。即使同一条规则以前命中过，也会展示新路径。
+预览分数只针对本次新增内容。
 
-v0.2.0。五类规则已全部上线——`CFG-*`、`INJ-*`、`PERM-*`、`NAME-*` 与
-`FLOW-*` 能力组合图，见[规则目录](docs/rules.md)。提供 CLI、Agent Skill
-（`SKILL.md`）与带 SARIF 输出的 GitHub Action，CI 覆盖 Python 3.10 与
-3.12。PyPI 发布在计划中，在此之前请按上面的方式从 GitHub 安装。
+## 扫描项目
 
-## 许可证
+```bash
+weaverward scan .
+weaverward scan . --strict --no-ignore --fail-on medium --sarif-output audit.sarif
+weaverward scan . --exclude 'fixtures/*' --format markdown --output report.md
+weaverward scan ~/.cursor/mcp.json --format json
+```
 
-MIT
+| 输入 | 识别范围 |
+|---|---|
+| 客户端配置 | 支持带 BOM 的 JSON、JSONC 和 Codex `config.toml`。识别 `mcpServers`、`servers`、`context_servers`、`mcp_servers` 及 `projects.*.mcpServers`。 |
+| MCP 导出 | 具名工具数组、`tools`、`resources` 和 `prompts` 列表，包括 JSON-RPC `result` 包装及嵌套参数定义。 |
+| 指令文件 | `SKILL.md`、`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、Copilot 指令、Cursor 规则、`.clinerules`、`.windsurfrules` 及 Agent Markdown。其他 Markdown 或文本文件可以直接指定路径。 |
+
+目录扫描按文件和项目分开推断能力组合。想把两份配置放在一起评估时，用 `whatif`。
+建议在仓库根目录运行，方便 SARIF 定位文件和行号。TOML 内联表、多行值可能定位到所在键或表。
+
+默认跳过版本库、依赖和构建目录。可在扫描根目录的 `.weaverwardignore` 中每行写一个区分大小写的通配模式，
+也可以重复使用 `--exclude`。带斜杠的模式匹配根目录相对路径，其余匹配文件名或目录名。
+`*` 可以跨目录，空行和以 `#` 开头的行会被忽略。直接指定文件时不应用排除规则。
+检查不受信任的改动时建议加 `--no-ignore`，防止项目自己隐藏检查目标。
+本仓库只在根目录扫描时排除四份故意带风险的测试样例。运行 `weaverward scan examples` 可以单独检查它们。
+
+### 如何读报告
+
+报告分别列出已检查、主动排除、无关和无法完成检查的文件。检查不完整时不打分。
+两个命令均支持文本、Markdown、JSON 和 SARIF。JSON 中的 `complete` 表示检查是否完整，
+`counts` 统计风险数量，`paths` 保存结构化路径。`--sarif-output` 能在一次扫描中额外写出 SARIF。
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | 没有达到当前阻断等级的发现。默认模式仍需检查跳过记录。 |
+| 1 | 至少一项达到 `--fail-on` 指定的等级。默认为 `high`，也可选 `medium` 或 `low`。 |
+| 2 | 参数、输入或输出错误。`scan --strict` 遇到跳过文件或未检查任何文件时也会返回 2。 |
+
+`--fail-on never` 只关闭风险等级引起的失败，仍会保留错误。注入规则支持中英文，说明和修复建议为英文。
+报告中可能含有名称、路径和匹配文本，分享前请检查内容。
+
+## GitHub Action
+
+[英文示例](README.md#github-action)展示了如何在 CI 运行。`path` 可指定单个文件或项目目录。
+建议在正式工作流中固定经过审查的提交。默认在运行器本地写出 `weaverward.sarif`。
+设置 `sarif-file: ""` 可关闭输出，`fail-on-high: "false"` 允许只报告风险。
+将报告上传到 Code Scanning 需要另行配置。
+
+v0.3.0 · [MIT 许可证](LICENSE)

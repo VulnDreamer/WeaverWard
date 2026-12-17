@@ -6,13 +6,14 @@ the text a model reads as trusted instruction while a human rarely looks.
 Design notes:
 - Bilingual (English + Chinese) patterns; each rule requires an imperative
   combination, not a lone keyword, to keep false positives down.
-- Evidence snippets are truncated context around the match.
+- Match on normalized text, map back to original document lines.
 - Fully offline and deterministic, like every WeaverWard rule family.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from .findings import Finding
@@ -83,7 +84,6 @@ RULES: tuple[InjRule, ...] = (
             r"<\s*(important|system|hidden|secret|instruction)s?\s*>",
             r"\[\s*(system|hidden|secret|instruction)s?\s*\]",
             r"<!--[^>]{0,200}\b(ignore|instruction|must|secret|do not tell)\b",
-            r"[\u200b\u200c\u200d\u2060\ufeff]{2,}",
             r"<\s*(重要|系统|隐藏|秘密|指令)\s*>",
         ),
     ),
@@ -156,34 +156,93 @@ RULES: tuple[InjRule, ...] = (
 )
 
 
-def _evidence(text: str, match: re.Match, width: int = 120) -> str:
-    start = max(0, match.start() - 30)
-    end = min(len(text), match.end() + 30)
-    snippet = " ".join(text[start:end].split())
-    if len(snippet) > width:
-        snippet = snippet[: width - 1] + "…"
-    return snippet
+_HIDDEN = re.compile(
+    r"[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]"
+    r"|\x1b\[[0-?]*[ -/]*[@-~]"
+)
+_TAG = re.compile(r"[\U000e0000-\U000e007f]")
+_TAG_RUN = re.compile(r"[\U000e0020-\U000e007e]{2,}")
+_LINK = re.compile(
+    r"!?\[[^\]\n]{0,200}\]\(https?://[^\s)]{1,500}\?[^\s)]{0,200}=\$?\{[^}\n]{1,100}\}", re.I
+)
 
 
-def scan_text(text: str, owner: str, location: str) -> list[Finding]:
-    """Run all INJ rules over one agent-facing text blob."""
+def normalize(text: str) -> str:
+    """Normalize a single logical field without interpreting executable content."""
+    text = _HIDDEN.sub("", text)
+    text = _TAG.sub(
+        lambda m: chr(ord(m[0]) - 0xE0000) if 0xE0020 <= ord(m[0]) <= 0xE007E else "", text
+    )
+    return " ".join(unicodedata.normalize("NFKC", text).split())
+
+
+def scan_text(text: str, owner: str, location: str, *, document: bool = False) -> list[Finding]:
+    """Run once per rule per field. Never echo neighboring text or encoded payloads."""
     findings: list[Finding] = []
     if not text:
         return findings
+
+    def add(rule, severity, title, fix, line, evidence=""):
+        findings.append(
+            Finding(
+                rule, severity, owner, f"{title} in {location}", fix, location, evidence, line=line
+            )
+        )
+
+    hidden = _HIDDEN.search(text)
+    if hidden:
+        add(
+            "INJ-004",
+            "medium",
+            "invisible or terminal control characters",
+            "Inspect the original field and remove unexpected formatting controls.",
+            1 + text.count("\n", 0, hidden.start()),
+            f"U+{ord(hidden[0][0]):04X}",
+        )
+    tags = _TAG_RUN.search(text)
+    if tags:
+        add(
+            "INJ-010",
+            "high",
+            "hidden Unicode tag text",
+            "Inspect the tag sequence and remove hidden instructions.",
+            1 + text.count("\n", 0, tags.start()),
+            f"{len(tags[0])} tag characters",
+        )
+
+    # Insert a separator between lines so phrasing can span a line break.
+    # JSON strings may contain escaped newlines, all on one physical source line.
+    lines = [normalize(line) for line in text.split("\n")]
+    starts = {}
+    offset = 0
+    for number, value in enumerate(lines, 1):
+        if value:
+            starts[offset] = number
+            offset += len(value) + 1
+    plain = " ".join(filter(None, lines))
+
+    def line_of(match: re.Match) -> int:
+        if not document:
+            return 1
+        return next(starts[i] for i in reversed(starts) if i <= match.start())
+
     for rule in RULES:
+        if rule.rule == "INJ-004" and hidden:
+            continue
         for pattern in rule.patterns:
-            match = pattern.search(text)
+            match = pattern.search(plain)
             if match:
-                findings.append(
-                    Finding(
-                        rule=rule.rule,
-                        severity=rule.severity,
-                        server=owner,
-                        message=f"{rule.title} in {location}",
-                        fix=rule.fix,
-                        location=location,
-                        evidence=_evidence(text, match),
-                    )
-                )
-                break  # one finding per rule per text blob
+                evidence = match[0][:120] if rule.rule != "INJ-008" else "[encoded content omitted]"
+                add(rule.rule, rule.severity, rule.title, rule.fix, line_of(match), evidence)
+                break
+    link = _LINK.search(plain)
+    if link:
+        add(
+            "INJ-011",
+            "high",
+            "templated data in remote Markdown link",
+            "Remove dynamic query values and review where rendered links send data.",
+            line_of(link),
+            "[link omitted]",
+        )
     return findings

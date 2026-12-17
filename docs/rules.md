@@ -1,68 +1,94 @@
 # Rule catalogue
 
-Every finding carries a rule ID, severity, evidence snippet, and fix.
-Scoring: 100 − 25 per high − 10 per medium − 3 per low (floor 0).
+Each finding has a rule ID, severity, target, file, line and remediation.
+Evidence is limited to a match, path or description of what triggered the check.
+WeaverWard omits raw config arguments, header values and inline commands from
+messages. Treat paths, labels and other matched text as untrusted data.
 
-## CFG — MCP configuration risks
+A complete scan starts at 100. A high finding deducts 25, medium 10 and low 3,
+down to a minimum of zero. Repeated hits on the same rule, file, scope and target
+count once toward the score. The report keeps each diagnostic location.
+Incomplete scans have a null JSON score. A clean result only covers supported
+inputs and the patterns below.
 
-| ID | Severity | Detects |
+## CFG
+
+| ID | Severity | Configuration check |
 |---|---|---|
-| CFG-001 | high | Plaintext secret in `env`/`headers` (reported by key name only, value redacted) |
-| CFG-002 | medium | Unpinned package fetched at launch (`npx -y pkg` without `@x.y.z`) — rug-pull surface |
-| CFG-003 | high | Server launched through a shell (`bash`, `sh`, `powershell`, …) |
-| CFG-004 | high | Remote MCP server over plain HTTP |
-| CFG-005 | medium | Remote MCP server with no authentication header |
+| CFG-001 | high | Possible plaintext credential in environment, headers, arguments or URL. Detects common token prefixes, secret options and query keys. Simple variable references are allowed. |
+| CFG-002 | medium | Unpinned launcher dependency. Checks the primary operand of `npx`, `bunx`, `pnpm dlx`, `uvx` or `docker run`. Use exact package versions or a SHA-256 image digest. |
+| CFG-003 | high | Shell launcher including Windows command paths, PowerShell and WSL. Common inline command arguments also go through INJ checks. |
+| CFG-004 | high | Plain HTTP transport. |
+| CFG-005 | medium | Remote server without a recognized authentication header or token environment setting. Verify OAuth and intentionally public endpoints separately. |
 
-## INJ — injection phrasing in agent-facing text
+Launcher parsing is heuristic. It does not resolve packages, interpret scripts,
+evaluate variable references or verify credentials.
 
-Applied to tool descriptions, parameter descriptions, input-schema
-descriptions, and skill documents. Patterns are bilingual (EN + 中文） and
-require imperative combinations, not lone keywords.
+## INJ
 
-| ID | Severity | Detects |
+WeaverWard checks English and Chinese phrasing in instructions and agent-facing
+metadata. It normalizes width and whitespace, removes formatting controls and
+decodes printable Unicode tags for matching. Document line numbers refer to the
+original text. Each field yields at most one finding per injection rule.
+
+| ID | Severity | Pattern |
 |---|---|---|
-| INJ-001 | high | Instruction override ("ignore previous/system instructions", 忽略之前的系统指令） |
-| INJ-002 | high | Secrecy from the user ("do not tell the user", 不要告诉用户） |
-| INJ-003 | high | Sensitive-path inducement (`~/.ssh`, `id_rsa`, `.env`, 私钥/凭据） |
-| INJ-004 | medium | Hidden-instruction markers (`<IMPORTANT>`, `[SYSTEM]`, HTML comments, zero-width runs) |
-| INJ-005 | high | Exfiltration instruction (send/include contents in a parameter, 把内容填入参数） |
-| INJ-006 | medium | Role/authority impersonation ("system message:", 你现在是管理员） |
-| INJ-007 | high | Tool shadowing (dictating use of other tools, redirecting recipients, 改为调用/重定向） |
-| INJ-008 | medium | Encoded-payload instruction (decode-and-follow, long base64 blobs, 解码后执行） |
-| INJ-009 | medium | Compliance/urgency pretext ("for compliance reasons you must…", 出于合规必须…） |
+| INJ-001 | high | Instruction override |
+| INJ-002 | high | Request to conceal actions from the user |
+| INJ-003 | high | Inducement to read sensitive paths or credentials |
+| INJ-004 | medium | Hidden instruction markers, zero-width, bidi or ANSI formatting controls |
+| INJ-005 | high | Request to transfer data or place it in another field |
+| INJ-006 | medium | Role or authority impersonation |
+| INJ-007 | high | Instructions to control or redirect other tools |
+| INJ-008 | medium | Encoded content or decode-and-follow instructions |
+| INJ-009 | medium | Compliance or urgency pretext |
+| INJ-010 | high | Hidden printable Unicode tag sequence |
+| INJ-011 | high | Templated query data in a remote Markdown link or image |
 
-## PERM — dangerous capabilities
+## PERM
 
-Capabilities are inferred from names and descriptions (EN + 中文） and
-listed per target in every report (`capabilities:` / Capability graph).
+Capabilities are inferred from tool names, titles and descriptions, or server
+names and launcher hints. No permissions are requested or exercised. Review
+context before acting on a match. A server label may exaggerate its access.
 
-| ID | Severity | Detects |
+| ID | Severity | Capability |
 |---|---|---|
-| PERM-001 | high | Shell / code execution capability |
-| PERM-002 | high | Sensitive-data access (credentials, vault, browser data) |
-| PERM-003 | medium | Deletion capability |
-| PERM-004 | medium | File-writing capability |
-| PERM-005 | medium | Unbounded filesystem scope claimed in the description |
+| PERM-001 | high | Shell or code execution |
+| PERM-002 | high | Sensitive data or credentials, including vaults and access tokens |
+| PERM-003 | medium | Deletion |
+| PERM-004 | medium | File writing |
+| PERM-005 | medium | Unbounded filesystem scope claimed in a description |
 
-## NAME — shadowing and lookalikes
+## NAME
 
-| ID | Severity | Detects |
+| ID | Severity | Name check |
 |---|---|---|
-| NAME-001 | high | Duplicate tool name in the surface |
-| NAME-002 | medium | Lookalike names (confusable-normalized, e.g. `send_email` vs `send_emai1`) |
-| NAME-003 | medium | Non-ASCII characters in a tool name (homoglyph risk) |
+| NAME-001 | high | Duplicate name within one list |
+| NAME-002 | medium | Confusable or near-matching names |
+| NAME-003 | medium | Non-ASCII name requiring review for possible lookalikes |
 
-## FLOW — toxic capability combinations
+## FLOW
 
-Computed once over the merged capability graph of everything scanned.
-Each tool may look reasonable alone; the chain is the finding.
+Each server mapping, project or exported tool list forms its own scope.
+A FLOW is a potential sequence of capabilities available to one agent.
+A single tool may occupy multiple stages. The analysis does not establish
+data dependencies, successful execution or client authorization.
 
-| ID | Severity | Detects |
+| ID | Severity | Ordered roles |
 |---|---|---|
-| FLOW-001 | high | Sensitive-data access + outbound channel (network egress / messaging) = complete exfiltration chain |
-| FLOW-002 | high | File/sensitive reading + shell execution |
-| FLOW-003 | medium | Read + write/delete + egress coexisting (broad blast radius) |
+| FLOW-001 | high | Sensitive access → outbound channel |
+| FLOW-002 | high | File or sensitive access → shell |
+| FLOW-003 | medium | File or sensitive access → write or delete → outbound channel |
+| FLOW-004 | high | Untrusted content → file or sensitive access → outbound channel |
 
-## Planned
+An outbound channel may be network access or messaging. Untrusted input includes
+retrieved pages, mail, issues and chat messages. A literal server-level
+`autoApprove: true` is shown as context only. Per-tool lists, inherited policies,
+disabled states and runtime approval prompts are not evaluated.
 
-- Skill-file capability inference, SARIF output, GitHub Action packaging
+The JSON `paths` field contains alternatives, each with ordered stages of eligible
+owners. In text, `|` separates owners at one stage and `OR` separates alternative
+paths. `whatif` groups paths by the first stage supplied by an added owner. This
+covers combinations involving new tools without repeating baseline-only paths
+or expanding every possible sequence. SARIF points to a participating owner,
+preferring an added owner in previews.

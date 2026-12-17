@@ -7,3 +7,5 @@ build/
 .pytest_cache/
 report.md
 report.json
+.ruff_cache/
+*.sarif

@@ -1,0 +1,5 @@
+# Intentional test fixtures. Direct scans of examples/ still exercise all rules.
+/examples/poisoned-tools.json
+/examples/toxic-tools.json
+/examples/vulnerable-mcp.json
+/examples/benign-tools.json

@@ -14,6 +14,7 @@ import unicodedata
 from collections import Counter
 
 from .findings import Finding
+from .rules_inj import normalize
 
 # capability -> (label, patterns)
 CAPABILITIES: dict[str, tuple[str, tuple[re.Pattern, ...]]] = {}
@@ -37,7 +38,7 @@ _cap(
 _cap(
     "read_sensitive",
     "sensitive-data access",
-    r"\b(credential|password|secret|token|private key|keychain|vault)s?\b",
+    r"\b(credential|password|secret|(?:api|auth|access|refresh|bearer|session|personal access)[ _-]token|private key|keychain|vault)s?\b",
     r"(~|\$HOME)[/\\]\.(ssh|aws|gnupg)\b|\bid_(rsa|ed25519)\b",
     r"\b(browser|cookie|session) (data|storage|history)\b",
     r"(凭据|凭证|密码|私钥|令牌|密钥库|浏览器数据)",
@@ -80,6 +81,12 @@ _cap(
     r"(发送|转发)[^。\n]{0,15}(邮件|消息|短信|通知)",
 )
 _cap(
+    "untrusted_input",
+    "content from other users or remote pages",
+    r"\b(fetch|browse|scrape|download|read|list|get|open)s?\b[^.\n]{0,30}\b(url|web ?page|web ?site|e-?mail|issue|pull request|chat message|comment)s?\b",
+    r"(读取|获取|抓取|浏览)[^。\n]{0,15}(网页|邮件|评论|聊天消息)",
+)
+_cap(
     "database",
     "database access",
     r"\b(sql|database|query|postgres|mysql|sqlite|mongodb)\b",
@@ -103,8 +110,7 @@ _PERM: dict[str, tuple[str, str, str]] = {
     "delete": (
         "PERM-003",
         "medium",
-        "Deletion should require confirmation and be scoped to a safe "
-        "directory/record set.",
+        "Deletion should require confirmation and be scoped to a safe directory/record set.",
     ),
     "write_files": (
         "PERM-004",
@@ -123,7 +129,7 @@ _BROAD_SCOPE = re.compile(
 
 def classify(name: str, texts: list[str]) -> set[str]:
     """Infer capabilities from a target's name and agent-facing text."""
-    haystack = name.replace("_", " ").replace("-", " ") + "\n" + "\n".join(texts)
+    haystack = "\n".join(normalize(t) for t in [name.replace("_", " ").replace("-", " "), *texts])
     return {
         cap
         for cap, (_label, patterns) in CAPABILITIES.items()
@@ -174,11 +180,15 @@ def _normalize(name: str) -> str:
 def _edit_distance(a: str, b: str, cap: int = 2) -> int:
     if abs(len(a) - len(b)) > cap:
         return cap + 1
+    if a == b:
+        return 0
     prev = list(range(len(b) + 1))
     for i, ca in enumerate(a, 1):
         cur = [i]
         for j, cb in enumerate(b, 1):
             cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        if min(cur) > cap:
+            return cap + 1
         prev = cur
     return prev[-1]
 
@@ -220,9 +230,9 @@ def name_findings(names: list[str]) -> list[Finding]:
                         rule="NAME-002",
                         severity="medium",
                         server=f"{a} / {b}",
+                        owners=(a, b),
                         message="lookalike tool names (possible shadowing)",
-                        fix="Rename one tool so the agent (and reviewers) "
-                        "cannot confuse them.",
+                        fix="Rename one tool so the agent (and reviewers) cannot confuse them.",
                         location="tool list",
                     )
                 )
@@ -235,72 +245,82 @@ _EGRESS = {"network_egress", "send_message"}
 
 
 def _holders(capabilities: dict[str, set[str]], caps: set[str]) -> list[str]:
-    return sorted(
-        owner for owner, owned in capabilities.items() if owned & caps
-    )
+    return sorted(owner for owner, owned in capabilities.items() if owned & caps)
 
 
-def flow_findings(capabilities: dict[str, set[str]]) -> list[Finding]:
-    """Toxic combinations across the whole scanned tool surface."""
-    findings: list[Finding] = []
-    sensitive = _holders(capabilities, {"read_sensitive"})
-    readers = _holders(capabilities, {"read_files", "read_sensitive"})
-    egress = _holders(capabilities, _EGRESS)
-    shell = _holders(capabilities, {"shell"})
-    writers = _holders(capabilities, {"write_files", "delete"})
+# Ordered capability roles. A stage can have more than one eligible owner.
+_FLOWS = (
+    (
+        "FLOW-001",
+        "high",
+        "sensitive access -> outbound channel",
+        ({"read_sensitive"}, _EGRESS),
+        "Broker credentials outside the agent or restrict outbound destinations.",
+    ),
+    (
+        "FLOW-002",
+        "high",
+        "file or sensitive access -> shell execution",
+        ({"read_files", "read_sensitive"}, {"shell"}),
+        "Isolate the shell from private files and network access.",
+    ),
+    (
+        "FLOW-003",
+        "medium",
+        "read -> write or delete -> outbound channel",
+        ({"read_files", "read_sensitive"}, {"write_files", "delete"}, _EGRESS),
+        "Separate reading, editing and external communication by role.",
+    ),
+    (
+        "FLOW-004",
+        "high",
+        "untrusted content -> private read -> outbound channel",
+        ({"untrusted_input"}, {"read_files", "read_sensitive"}, _EGRESS),
+        "Isolate untrusted content from private data and require approval for egress.",
+    ),
+)
 
-    if sensitive and egress:
+
+def _new_paths(stages: list[list[str]], added: set[str]) -> list[list[list[str]]]:
+    """Partition by the first new stage, keeping all later choices available."""
+    paths = []
+    old_prefix = []
+    for index, stage in enumerate(stages):
+        new = [owner for owner in stage if owner in added]
+        if new:
+            paths.append([*old_prefix, new, *stages[index + 1 :]])
+        old = [owner for owner in stage if owner not in added]
+        if not old:
+            break
+        old_prefix.append(old)
+    return paths
+
+
+def flow_findings(
+    capabilities: dict[str, set[str]], *, added: set[str] | None = None
+) -> list[Finding]:
+    """Summarize potential paths without enumerating their Cartesian product."""
+    findings = []
+    for rule, severity, title, roles, fix in _FLOWS:
+        stages = [_holders(capabilities, role) for role in roles]
+        if not all(stages):
+            continue
+        paths = [stages] if added is None else _new_paths(stages, added)
+        if not paths:
+            continue
+        participants = sorted({owner for path in paths for stage in path for owner in stage})
+        evidence = " OR ".join(" -> ".join(" | ".join(stage) for stage in path) for path in paths)
         findings.append(
             Finding(
-                rule="FLOW-001",
-                severity="high",
-                server=", ".join(sorted(set(sensitive + egress))),
-                message=(
-                    "toxic flow: sensitive-data access "
-                    f"({', '.join(sensitive)}) combined with outbound channel "
-                    f"({', '.join(egress)}) forms a complete exfiltration chain"
-                ),
-                fix="Break the chain: remove one side, broker secrets "
-                "outside the agent, or gate egress with an allowlist.",
-                location="capability graph",
-                evidence=f"{', '.join(sensitive)} -> {', '.join(egress)}",
-            )
-        )
-    if readers and shell:
-        findings.append(
-            Finding(
-                rule="FLOW-002",
-                severity="high",
-                server=", ".join(sorted(set(readers + shell))),
-                message=(
-                    "toxic flow: file/sensitive reading "
-                    f"({', '.join(readers)}) combined with shell execution "
-                    f"({', '.join(shell)}) lets read data be processed and "
-                    "sent anywhere the shell can reach"
-                ),
-                fix="Sandbox the shell (no network, scoped filesystem) or "
-                "drop one of the two capabilities.",
-                location="capability graph",
-                evidence=f"{', '.join(readers)} -> {', '.join(shell)}",
-            )
-        )
-    if writers and egress and readers:
-        findings.append(
-            Finding(
-                rule="FLOW-003",
-                severity="medium",
-                server=", ".join(sorted(set(readers + writers + egress))),
-                message=(
-                    "broad blast radius: read + write/delete + egress "
-                    "capabilities coexist across the tool surface"
-                ),
-                fix="Split roles per agent: a reader agent should not also "
-                "hold write and egress tools.",
-                location="capability graph",
-                evidence=(
-                    f"read={', '.join(readers)}; write={', '.join(writers)}; "
-                    f"egress={', '.join(egress)}"
-                ),
+                rule,
+                severity,
+                ", ".join(participants),
+                f"possible flow: {title}",
+                fix,
+                "capability graph",
+                evidence,
+                owners=tuple(participants),
+                paths=paths,
             )
         )
     return findings

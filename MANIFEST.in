@@ -1,0 +1,4 @@
+include .weaverwardignore README.zh-CN.md SKILL.md action.yml
+include assets/muse-cover.jpg
+include docs/rules.md
+recursive-include examples *.json

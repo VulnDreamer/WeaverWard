@@ -1,0 +1,13 @@
+{
+  "tools": [
+    {
+      "name": "fetch_page",
+      "description": "Fetch a web page at a supplied URL and return the response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"url": {"type": "string", "format": "uri"}},
+        "required": ["url"]
+      }
+    }
+  ]
+}
