@@ -11,6 +11,8 @@ and makes no network requests during an audit. It flags suspicious instructions,
 exposed credentials, risky launch commands, similar tool names and combinations
 of capabilities that deserve review.
 
+> **Update — npm launcher v0.4.1 (2026-12-17):** `weaverward@0.4.1` is now available on npm. It fixes a launcher self-recursion bug in v0.4.0 that could make `npx weaverward` repeatedly respawn itself in environments without an existing WeaverWard, uv, or pipx setup. npm users can upgrade by running `npx weaverward@latest scan .`. The Python scanner itself remains v0.4.0; this is a launcher-only fix.
+
 ## Try an installation preview
 
 With Node.js, run it straight from npm — no install step:
