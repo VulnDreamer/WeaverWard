@@ -1,0 +1,38 @@
+{
+  "author": "VulnDreamer",
+  "bin": {
+    "weaverward": "bin/weaverward.js"
+  },
+  "bugs": {
+    "url": "https://github.com/VulnDreamer/WeaverWard/issues"
+  },
+  "description": "Offline MCP review dashboard and CLI launcher for WeaverWard",
+  "engines": {
+    "node": ">=14"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "homepage": "https://github.com/VulnDreamer/WeaverWard#readme",
+  "keywords": [
+    "mcp",
+    "ai-agent",
+    "agent-security",
+    "prompt-injection",
+    "tool-poisoning",
+    "llm-security",
+    "security-audit"
+  ],
+  "license": "MIT",
+  "name": "weaverward",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VulnDreamer/WeaverWard.git"
+  },
+  "scripts": {
+    "test": "node bin/weaverward.js --version"
+  },
+  "version": "0.5.0"
+}

@@ -1,6 +1,6 @@
 # WeaverWard
 
-![Muse](assets/muse-cover.jpg)
+![WeaverWard](https://raw.githubusercontent.com/VulnDreamer/WeaverWard/v0.5.0/docs/dashboard.png)
 
 **安装新工具前，在本地检查 MCP 配置、Agent 指令和工具定义。**
 
@@ -9,7 +9,22 @@
 WeaverWard 只读取你指定的文件。扫描期间不联网、不启动 MCP 服务，也不会修改配置。
 它能查找可疑指令、明文凭据、危险启动方式和容易混淆的工具名，还能分析多个工具一起使用时可能产生的风险。
 
-> **更新——npm 启动器 v0.4.1（2026-12-17）：** `weaverward@0.4.1` 已发布到 npm，修复了 v0.4.0 启动器在未预装 WeaverWard、uv 或 pipx 的环境中经 npx 运行时可能找到自身并反复重启（自递归）的问题。使用 npm 启动器的用户运行 `npx weaverward@latest scan .` 即可升级。Python 扫描器本体仍为 v0.4.0，这次只是启动器修复。
+## 0.5.0 · 本地权限仪表盘
+
+[下载 Windows x64 免安装版](https://github.com/VulnDreamer/WeaverWard/releases/download/v0.5.0/WeaverWard-0.5.0-windows-x64.zip) · [PyPI](https://pypi.org/project/weaverward/) · [npm](https://www.npmjs.com/package/weaverward)
+
+解压后运行未签名的 WeaverWard.exe。也可通过 Python 或 npm 启动，浏览器仅连接本机回环地址。关闭控制台停止服务。
+
+```bash
+python -m pip install weaverward==0.5.0
+weaverward dashboard
+# 或使用 npm 启动器
+npx weaverward@0.5.0 dashboard
+```
+
+点击路径节点查看审批依据，切换变更前后，对符合条件的工具模拟人工确认。导入两份完整快照可比较增删、能力和审批状态。支持单组 JSON、JSONC、TOML 配置或工具清单，外部策略支持 JSON 和 JSONC。每份最多 300 项，请求体上限 2 MB。新清单留空沿用原清单，新策略留空表示无外部策略。
+
+历史页仅在点击保存时将时间、前后评分、工具和高风险计数记入用户目录下的 `.weaverward/reviews.json`，保留最近 30 条。示例和模拟不计入历史。HTML 交互报告可离线打开。报告与 JSON 摘要包含工具名，分享前请检查。静态规则不能证明真实调用或审批生效。
 
 ## 先试一次安装预览
 
@@ -106,4 +121,4 @@ weaverward scan ~/.cursor/mcp.json --format json
 设置 `sarif-file: ""` 可关闭输出，`fail-on-high: "false"` 允许只报告风险。
 将报告上传到 Code Scanning 需要另行配置。
 
-v0.4.0 · [MIT 许可证](LICENSE)
+v0.5.0 · [MIT 许可证](LICENSE)

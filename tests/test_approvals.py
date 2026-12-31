@@ -52,7 +52,7 @@ def test_deny_precedes_ask_and_allow_and_preserves_rule_location(tmp_path):
     assert not r.findings
     blocked = r.approvals[NAMES[-1]]
     assert (blocked.state, blocked.reason, blocked.line) == ("blocked", "permissions.deny", 4)
-    assert blocked.file == settings.as_posix()
+    assert Path(blocked.file).resolve() == settings
     assert all(r.approvals[n].state == "manual" for n in NAMES[:-1])
 
 

@@ -251,13 +251,13 @@ def _surfaces(source: Source, policy: Policy | None = None) -> list[Surface]:
     return groups
 
 
-def audit(source: Source, *, policy: Path | None = None) -> Report:
+def audit(source: Source, *, policy: Path | Source | None = None) -> Report:
     settings = policy_source(policy)
     groups = _surfaces(source, Policy(settings) if settings else None)
     if policy and (len(groups) != 1 or groups[0].scope in {"prompts", "resources"}):
         raise ValueError("--policy requires one server mapping or tool list")
     report = Report(str(source.path), scanned=[display_path(source.path)])
-    report.policy = display_path(policy) if policy else ""
+    report.policy = display_path(settings.path) if settings else ""
     for group in groups:
         group.summarize(report, qualified=len(groups) > 1)
     report.findings.sort(key=lambda f: f.line)

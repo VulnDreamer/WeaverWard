@@ -1,6 +1,6 @@
 # WeaverWard
 
-![Muse](assets/muse-cover.jpg)
+![WeaverWard](https://raw.githubusercontent.com/VulnDreamer/WeaverWard/v0.5.0/docs/dashboard.png)
 
 **Audit MCP configs, agent instructions and tool definitions before you trust them.**
 
@@ -11,7 +11,22 @@ and makes no network requests during an audit. It flags suspicious instructions,
 exposed credentials, risky launch commands, similar tool names and combinations
 of capabilities that deserve review.
 
-> **Update — npm launcher v0.4.1 (2026-12-17):** `weaverward@0.4.1` is now available on npm. It fixes a launcher self-recursion bug in v0.4.0 that could make `npx weaverward` repeatedly respawn itself in environments without an existing WeaverWard, uv, or pipx setup. npm users can upgrade by running `npx weaverward@latest scan .`. The Python scanner itself remains v0.4.0; this is a launcher-only fix.
+## 0.5.0 · Local review dashboard
+
+[Windows x64 ZIP](https://github.com/VulnDreamer/WeaverWard/releases/download/v0.5.0/WeaverWard-0.5.0-windows-x64.zip) · [PyPI](https://pypi.org/project/weaverward/) · [npm](https://www.npmjs.com/package/weaverward)
+
+Extract and run the unsigned WeaverWard.exe or start the loopback dashboard with Python or npm. Close the terminal to stop it.
+
+```bash
+python -m pip install weaverward==0.5.0
+weaverward dashboard
+# Alternatively, use the npm launcher
+npx weaverward@0.5.0 dashboard
+```
+
+Click path nodes for approval evidence. Compare two full snapshots, switch languages, or simulate manual review for eligible tools. Import one mapping or inventory per side in JSON, JSONC or TOML. Optional policies accept JSON or JSONC. A blank second inventory reuses the original. A blank second policy means no external policy. Maximum 300 entries per inventory and 2 MB per request.
+
+History stores the last 30 manually saved reviews in `~/.weaverward/reviews.json`. It retains timestamps, scores and counts only. Demos and simulations are excluded. Offline HTML reports and JSON summaries include tool names. Inspect them before sharing. Findings are static inferences.
 
 ## Try an installation preview
 
@@ -156,4 +171,4 @@ python -m pytest -q
 ruff check src tests
 ```
 
-v0.4.0 · MIT · [License](LICENSE)
+v0.5.0 · MIT · [License](LICENSE)

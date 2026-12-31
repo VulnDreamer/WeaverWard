@@ -139,7 +139,10 @@ def _toml_lines(text: str) -> dict[Key, int]:
 
 
 def load_source(path: Path) -> Source:
-    text = path.read_text(encoding="utf-8-sig")
+    return parse_source(path, path.read_text(encoding="utf-8-sig"))
+
+
+def parse_source(path: Path, text: str) -> Source:
     if path.suffix.lower() == ".toml":
         try:
             return Source(path, tomllib.loads(text), _toml_lines(text))

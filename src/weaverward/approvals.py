@@ -12,10 +12,10 @@ from .inputs import Key, Source, display_path, load_source
 MAPPINGS = ("mcpServers", "servers", "context_servers", "mcp_servers")
 
 
-def policy_source(path: Path | None) -> Source | None:
+def policy_source(path: Path | Source | None) -> Source | None:
     if path is None:
         return None
-    source = load_source(path)
+    source = path if isinstance(path, Source) else load_source(path)
     root = source.data
     if not isinstance(root, dict) or "projects" in root:
         raise ValueError("--policy requires settings for one client without nested projects")

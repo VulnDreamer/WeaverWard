@@ -1,0 +1,321 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WeaverWard · 权限审查</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#18243b;background:#f3f6fa;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer;border:1px solid #dce2eb;background:white;padding:9px 15px;border-radius:9px;font-weight:600}button:hover{border-color:#0b9e8b}button:disabled{opacity:.5;cursor:default}
+aside{background:#111e30;color:#b4bfd0;position:fixed;inset:0 auto 0 0;width:204px;display:flex;flex-direction:column;padding:24px 16px;gap:7px}
+.brand{display:flex;align-items:center;gap:9px;font-size:20px;color:white;font-weight:650;letter-spacing:-.7px;margin:0 4px 34px}
+.brand svg{width:33px;height:36px}aside button{display:flex;align-items:center;gap:13px;color:inherit;background:none;border-color:transparent;text-align:left;padding:12px;font-weight:500}svg{width:20px;height:20px;vertical-align:middle;flex-shrink:0}
+aside .active{background:#1c3d45;color:#6fe1cc}aside small{font-size:11px;letter-spacing:2px;color:#8497af;margin:0 12px 7px}aside footer{margin-top:auto;border-top:1px solid #29374d;padding:18px 8px 0;font-size:13px;line-height:2}
+main{margin-left:204px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:15px 3%;background:white;border-bottom:1px solid #e1e6ee;color:#617087;font-size:13px}
+main>article{max-width:1550px;margin:auto;padding:24px 3% 36px}h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:-.7px}h2{font-size:17px}h3{font-size:15px}p,small{color:#6a788e}p{margin-top:4px}small{font-size:12px}button svg{margin-right:5px}.primary{color:white;background:#087d71;border-color:#087d71}.primary:hover{background:#096b61}
+.badge{display:inline-flex;align-items:center;gap:6px;color:#077967;background:#e4f7f1;font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px;white-space:nowrap}.dot{display:inline-block;width:7px;height:7px;background:#22bf98;border-radius:100%;margin-right:5px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin:20px 0}.card,section{background:white;border:1px solid #e0e6ef;border-radius:14px;box-shadow:0 2px 4px #24365303;min-width:0}.card{padding:16px 19px;position:relative;color:#637188;font-size:13px}.num{font-size:31px;font-weight:650;color:#192740;letter-spacing:-1px;margin-right:10px;font-variant-numeric:tabular-nums}.card i{position:absolute;top:18px;right:17px;padding:8px;background:#edf2ff;border-radius:10px;color:#476adc}.card:first-child i{background:#e1f7f1;color:#008876}.card:nth-child(3) i{background:#fff0e6;color:#c6611b}.card:nth-child(4) i{background:#f2edff;color:#8055ce}
+.split{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(286px,1fr);gap:16px}
+section{padding:19px 21px;margin-bottom:16px}.tabs{display:flex;gap:2px;padding:3px;background:#edf1f7;border-radius:9px}.tabs button{background:transparent;color:#65758b;border:0;font-size:12px;padding:6px 12px}.tabs .active{color:#087d71;background:white;box-shadow:0 1px 4px #26385819}
+#graph{background:radial-gradient(#b9cbd966 1px,transparent 1px) 0 0/15px 15px,#f7f9fc;border-radius:10px;margin:15px 0;padding:18px 14px;overflow:auto;min-height:200px;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.track{display:flex;align-items:center;justify-content:center}.node{background:white;min-width:0;flex:1;max-width:200px;position:relative;text-align:center;box-shadow:0 3px 6px #23365708;padding:13px 4px}.node.chosen{border-color:#099682;box-shadow:0 0 0 3px #169e891a}.node b,.mono{font:600 13px Consolas,monospace;overflow-wrap:anywhere}.node small{display:block;margin:3px 0 8px;font-weight:400}.node svg{display:block;width:32px;height:32px;padding:5px;background:#ebf1ff;border-radius:8px;color:#4966ce;margin:0 auto 8px}.chosen svg{color:#078575;background:#dbf7ef}
+.edge{height:1px;background:#899db9;width:9%;position:relative}.edge:after{content:"";position:absolute;right:0;top:-4px;border:5px solid transparent;border-left:7px solid #899db9;border-right:0}
+.edge span{position:absolute;left:50%;transform:translateX(-50%);bottom:5px;white-space:nowrap;font-size:11px;color:#687991}
+.auto,.medium{background:#fff2db;color:#a45b00}.critical,.high,.blocked{color:#bb404b;background:#ffe9e9}.unknown,.low{color:#606e85;background:#edf1f6}
+#detail{display:flex;flex-direction:column;gap:13px}#detail p{overflow-wrap:anywhere;font-size:13px}#detail .mono{font-size:17px}#detail button{margin-top:auto;width:100%}.notice{background:#eff8f6;padding:12px;border-radius:9px;font-size:13px;color:#22675e}.table{overflow:auto;margin-top:14px}table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}td,th{padding:11px;border-bottom:1px solid #edf0f5;white-space:nowrap}th{background:#f5f7fb;color:#647287;font-weight:500}td button{border:0;padding:4px;color:#087d71}.muted{color:#78879c;font-size:12px}input,select{border:1px solid #dce2eb;border-radius:8px;padding:7px 10px;font-size:13px;max-width:100%}
+dialog{border:0;border-radius:18px;width:min(640px,95%);padding:26px;color:inherit}dialog::backdrop{background:#0d203986}label{display:block;margin:12px 0}label input{display:block;width:100%;margin-top:4px}.error{color:#b43d39;margin:8px 0}.issue{padding:14px 0;border-bottom:1px solid #edf0f5;overflow-wrap:anywhere}#paths{max-width:100%}#paths:empty,[hidden]{display:none!important}
+@media(max-width:1140px){aside{width:168px;padding:20px 9px}.brand{font-size:16px}main{margin-left:168px}.split{grid-template-columns:1fr}.card i{display:none}#detail{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:800px){aside{position:static;width:100%;flex-direction:row;flex-wrap:wrap;gap:3px;padding:10px}.brand{width:100%;margin:0 0 5px}aside small,aside footer,aside button svg{display:none}aside button{padding:6px 9px;font-size:13px}main{margin:0}article{padding:16px!important}.stats{grid-template-columns:1fr 1fr;gap:8px}.card{padding:12px}.num{font-size:24px}section{padding:15px}header{padding:10px 16px}#detail{display:flex}.split{gap:0}h1{font-size:22px}.row{gap:9px}.track{flex-direction:column}.node{width:100%;max-width:none;display:grid;grid-template-columns:40px 1fr auto;text-align:left;align-items:center;padding:10px}.node svg{grid-area:1/1/3/2;margin:0}.node b{grid-area:1/2}.node small{grid-area:2/2;margin:0}.node .badge{grid-area:1/3/3}.edge{height:34px;width:1px}.edge:after{top:auto;bottom:0;right:-4px;transform:rotate(90deg)}.edge span{left:12px;transform:none}#search{width:145px}}
+@media(max-width:650px){
+ table,tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:12px 0;border-top:1px solid #e4eaf1}td{white-space:normal;padding:3px;border:none;overflow-wrap:anywhere}td:first-child,td:nth-child(2){grid-column:span 2}td:first-child br{display:none}td small{margin-left:8px}td:nth-child(3):before{content:"原 ";color:#687991}td:nth-child(4):before{content:"现 ";color:#687991}td:last-child{text-align:right}td button{padding:0}
+}
+#trend{display:flex;align-items:end;gap:6px;height:215px;overflow:auto;border-bottom:1px solid #dce2eb;margin:20px 0;background:repeating-linear-gradient(to top,#edf1f7 0 1px,transparent 1px 25%)}
+#trend button{min-width:34px;max-width:80px;flex:1;background:#087d71;border:0;border-radius:6px 6px 0 0;color:white;padding:0 4px}
+#trend button:hover{background:#315bc2}
+html[lang=en] .edge span{font-size:10px}
+html[lang=en] td:nth-child(3):before{content:""}
+@media(max-width:650px){html[lang=en] td:nth-child(3):before{content:"Before "}html[lang=en] td:nth-child(4):before{content:"After "}header .row{gap:6px}header button,article button{padding:8px;font-size:12px}}
+</style>
+<aside><div class="brand"><svg viewBox="0 0 36 40" fill="none"><path d="M18 2L33 8V20Q32 31 18 38Q4 31 3 20V8Z" stroke="#59dfc4" stroke-width="2.6"/><path d="M8 13L13 25L18 16L23 25L28 13" stroke="#59dfc4" stroke-width="3" stroke-linejoin="round"/></svg>WeaverWard</div>
+<small>工作区</small><button id="overview" class="active">审查总览</button><button id="changes">权限变更</button><button id="risks">风险清单</button><button id="historyTab">审查历史</button><footer><span class="dot"></span>本机离线分析<br>v0.5.0</footer></aside>
+<main><header><div>工作区　 /　 <b id="crumb">审查总览</b></div><div class="row"><span class="badge" id="source"></span><button id="language">English</button><button id="reset">载入示例</button></div></header>
+<article><div class="row"><div><h1 id="title">工具权限审查</h1><p id="subtitle">对比 MCP 工具清单与审批策略，查看变更影响。</p></div><div class="row"><button id="export">导出摘要</button><button id="report">交互报告</button><button class="primary" id="import">导入配置</button></div></div>
+<div class="error" role="alert" id="error"></div><div class="stats" id="stats"></div>
+<div class="split" id="top"><section><div class="row"><h2>权限关系图</h2><div class="tabs"><button id="before">变更前</button><button id="after" class="active">变更后</button></div></div>
+<div id="graph"></div><div class="row" id="summary"></div><select id="paths" aria-label="选择路径"></select><p class="muted">根据工具声明推断可能路径，无法证明实际调用或数据传输。</p></section><section id="detail"></section></div>
+<section id="inventory"><div class="row"><h2 id="tableTitle">工具与审批</h2><div class="row"><input type="search" id="search" placeholder="搜索工具或能力" aria-label="搜索工具"><select id="filter"><option value="">全部工具</option><option value="changed">仅看变更</option><option value="auto">自动允许</option><option value="manual">人工确认</option><option value="blocked">已禁用</option><option value="unknown">未声明</option></select></div></div><div class="table" id="rows"></div></section>
+<section id="issues" hidden></section><section id="historyPanel" hidden><div class="row"><h2>变更后评分趋势</h2><div class="row"><button id="clear">清空历史</button><button id="save" class="primary" disabled>保存本次</button></div></div><p>仅手动保存最近 30 次导入的评分、时间与计数。示例与模拟不存档。按保存时间排列，点击柱形查看详情。</p><div id="trend"></div><div id="records"></div></section></article></main>
+<dialog id="dialog"><form id="form"><div class="row"><h2>对比两份工具清单</h2><button type="button" id="close">关闭</button></div><p>选择工具导出或单组 MCP 服务配置（JSON、JSONC、TOML），可另附 JSON 审批策略。只在本机内存中读取，不连接 MCP 服务。请勿选择凭据文件。</p>
+<label>原清单或配置（必选）<input type="file" required accept=".json,.jsonc,.toml" id="old"></label><label>原审批策略（可选）<input type="file" accept=".json,.jsonc" id="oldPolicy"></label>
+<label>新清单或配置（留空沿用原清单）<input type="file" accept=".json,.jsonc,.toml" id="new"></label><label>新审批策略（留空表示无外部策略）<input type="file" accept=".json,.jsonc" id="newPolicy"></label>
+<p class="muted">每份清单 1–300 个工具或服务，请求合计上限 2 MB。支持 tools 数组及 MCP 导出。</p><div id="invalid" class="error"></div><button id="go" class="primary">开始对比</button></form></dialog><script>const $=id=>document.getElementById(id);
+const snapshot = window.wwSnapshot;
+const original = '<!doctype html>'+document.documentElement.outerHTML;
+const lang = snapshot?.lang || 'zh';
+const translations={
+ "工作区": "Workspace",
+ "审查总览": "Overview",
+ "权限变更": "Changes",
+ "风险清单": "Findings",
+ "审查历史": "History",
+ "本机离线分析": "Offline review",
+ "载入示例": "Load demo",
+ "工具权限审查": "Tool permission review",
+ "对比 MCP 工具清单与审批策略，查看变更影响。": "Compare MCP inventories and approval policies.",
+ "导出摘要": "JSON summary",
+ "交互报告": "HTML report",
+ "导入配置": "Import",
+ "权限关系图": "Permission paths",
+ "变更前": "Before",
+ "变更后": "After",
+ "根据工具声明推断可能路径，无法证明实际调用或数据传输。": "Inferred from tool metadata. Actual calls and data transfers are unverified.",
+ "工具与审批": "Tools and approvals",
+ "搜索工具或能力": "Find tools",
+ "全部工具": "All tools",
+ "仅看变更": "Changes only",
+ "自动允许": "Automatic",
+ "人工确认": "Manual",
+ "未声明": "Unknown",
+ "已禁用": "Blocked",
+ "对比两份工具清单": "Compare inventories",
+ "关闭": "Close",
+ "选择工具导出或单组 MCP 服务配置（JSON、JSONC、TOML），可另附 JSON 审批策略。只在本机内存中读取，不连接 MCP 服务。请勿选择凭据文件。": "Select tool exports or single MCP mappings in JSON, JSONC or TOML. Optional policies accept JSON or JSONC. Do not select credential files. Processing is local.",
+ "原清单或配置（必选）": "Original inventory or config (required)",
+ "原审批策略（可选）": "Original policy (optional)",
+ "新清单或配置（留空沿用原清单）": "New inventory (blank reuses the original)",
+ "新审批策略（留空表示无外部策略）": "New policy (blank for no external policy)",
+ "每份清单 1–300 个工具或服务，请求合计上限 2 MB。支持 tools 数组及 MCP 导出。": "1–300 items per inventory. Maximum request size 2 MB.",
+ "开始对比": "Compare",
+ "严重": "Critical",
+ "高": "High",
+ "中等": "Medium",
+ "低": "Low",
+ "外部输入": "External input",
+ "读取文件": "File access",
+ "发送消息": "Messaging",
+ "网络外发": "Network egress",
+ "读取凭据": "Secret access",
+ "影响": "Influence",
+ "传递": "Transfer",
+ "新增": "Added",
+ "移除": "Removed",
+ "审批": "Approval",
+ "能力": "Capability",
+ "未变更": "Unchanged",
+ "持平": "Unchanged",
+ "变更后评分 / 100": "After score / 100",
+ "工具总数": "Tools",
+ "严重及高风险": "Critical + high",
+ "变更工具数": "Changed tools",
+ "未找到匹配的审批声明": "No matching policy",
+ "建议优先在此处加入人工确认，限制自动执行。": "Require confirmation here to interrupt automatic execution.",
+ "保留人工确认。实际提示行为仍需在客户端核实。": "Keep manual review. Verify prompts in the client.",
+ "当前策略已禁用此工具。": "This policy blocks the tool.",
+ "自动放行。可模拟人工确认，比较风险变化。": "Automatically allowed. Simulate review where supported.",
+ "核对客户端默认策略，未声明不代表自动允许。": "Check client defaults. An unknown state does not imply automatic approval.",
+ "审批详情": "Approval details",
+ "识别能力": "Capabilities",
+ "暂无": "None",
+ "审批依据": "Policy evidence",
+ "退出模拟": "Exit simulation",
+ "查看变更后": "View after",
+ "模拟人工确认": "Simulate review",
+ "未发现匹配的组合路径": "No matching paths",
+ "单项风险请查看风险清单。": "See Findings for individual issues.",
+ "工具 / 服务": "Tool / server",
+ "变化": "Change",
+ "详情 ›": "Details ›",
+ "没有符合筛选条件的工具。": "No matching tools.",
+ "未发现匹配项。": "No matches.",
+ "模拟中 · 未写入": "Simulation only",
+ "示例 · 邮件工作流": "Demo · Email",
+ "本机导入": "Local import",
+ "正在对比新配置与模拟策略，未修改任何文件。": "Comparing the new policy with a simulated change. No files modified.",
+ "邮件工作流 · 对比自动放行与外发前人工确认": "Email workflow · Compare automatic delivery with manual approval.",
+ "报告可能包含工具名与规则详情，分享前请核对。": "Check tool names and rule details before sharing a report.",
+ "分析失败，请检查本机服务、工具格式、审批规则和大小限制。": "Check the local service, input format, policies and size limits.",
+ "请选择大小合适、非空的受支持文件。": "Select nonempty files in a supported format within the size limit.",
+ "评分": "Score",
+ "暂无记录，请先导入自己的配置。": "No history yet. Import your own configuration to save a review.",
+ "无法访问本机历史记录。": "Could not access local history.",
+ "清空本机全部审查历史？": "Clear all local review history?",
+ "变更后评分趋势": "Score trend after changes",
+ "保存本次": "Save review",
+ "清空历史": "Clear history",
+ "仅手动保存最近 30 次导入的评分、时间与计数。示例与模拟不存档。按保存时间排列，点击柱形查看详情。": "Save up to 30 imported reviews locally. Only timestamps, scores and counts are kept. Click a bar for details. Demos and simulations are excluded.",
+ "审批变化": "Approval changed",
+ "能力变化": "Capabilities changed",
+ "审批、能力变化": "Approval and capabilities changed"
+};
+let english=lang==='en';
+const T=s=>english&&Object.hasOwn(translations,s)?translations[s]:s;
+const staticText=[];
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+while(walker.nextNode()){
+ const n=walker.currentNode;
+ if(n.parentElement.tagName==='SCRIPT')continue;
+ const source=n.nodeValue;
+ if(Object.hasOwn(translations,source.trim())||source.includes('工作区')) staticText.push([n,source])
+}
+function translate(){
+ document.documentElement.lang=english?'en':'zh-CN';
+ document.title=english?'WeaverWard · Permission review':'WeaverWard · 权限审查';
+ $('language').textContent=english?'中文':'English';
+ $('search').placeholder=T('搜索工具或能力');
+ for(const [n,v] of staticText)n.nodeValue=english?(v.includes('工作区')?v.replace('工作区','Workspace'):T(v.trim())):v;
+}
+const icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M5 4v12a4 4 0 004 4h3M5 8h10a4 4 0 014 4v8M16 17l3 3 3-3','M12 3L2 20h20L12 3zM12 9v4m0 3v.5','M12 2l9 4v6q0 6-9 10Q3 18 3 12V6zM8 12l3 3 5-6','M3 5h18v14H3zM3 6l9 7 9-7','M3 5h7l2 3h9v12H3z','M2 10L22 2l-8 20-3-9zM11 13L22 2','M12 4v12m-5-5 5 5 5-5M4 16v5h16v-5','M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5'];
+const icon=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg>';
+['overview','changes','risks','export','import'].forEach((k,i)=>$(k).insertAdjacentHTML('afterbegin',icon([0,1,2,7,8][i])));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';').replace(/[\u202a-\u202e\u2066-\u2069]/g,'');
+$('historyTab').insertAdjacentHTML('afterbegin',icon(1));
+$('language').onclick=()=>{
+ english=!english;translate();
+ if(data){describe();stats();navigate(tab)}
+};
+translate();
+const label={auto:'自动允许',manual:'人工确认',unknown:'未声明',blocked:'已禁用',critical:'严重',high:'高',medium:'中等',low:'低',untrusted_input:'外部输入',read_files:'读取文件',send_message:'发送消息',network_egress:'网络外发',read_secrets:'读取凭据',influence:'影响',transfer:'传递'};
+const tr=s=>Object.hasOwn(label,s)?T(label[s]):esc(s);
+const badge=s=>s?'<span class="badge '+esc(s)+'">'+tr(s)+'</span>':'—';
+let data,base,side='after',tab='overview',index=0,focusTool='',pending=false,simulation=false;
+const nameOf=k=>k.startsWith('mcp__')?(k.split('__').slice(2).join('__')||k):k;
+const state=(r,k)=>Object.hasOwn(r.approvals,k)?r.approvals[k].state:r.servers.includes(k)?'unknown':null;
+const caps=(r,k)=>Object.hasOwn(r.capabilities,k)?r.capabilities[k]:[];
+const paths=r=>r.findings.flatMap(f=>(f.chains||[]).map(c=>({...c,rule:f.rule,gate:f.review_gate})));
+function delta(k){
+ const a=data.before,b=data.after;
+ if(!a.servers.includes(k))return '新增';
+ if(!b.servers.includes(k))return '移除';
+ let items=[];
+ if(state(a,k)!==state(b,k))items.push('审批');
+ if(JSON.stringify([...caps(a,k)].sort())!==JSON.stringify([...caps(b,k)].sort()))items.push('能力');
+ return items.length?items.join('、')+'变化':'未变更'
+}
+const all=()=>[...new Set([...data.after.servers,...data.before.servers])];
+function stats(){
+ const a=data.before,b=data.after;
+ const risk=r=>r.counts.critical+r.counts.high;
+ const metric=(name,n,d,i,good)=>'<div class="card">'+name+'<i>'+icon(i)+'</i><div><span class="num">'+n+'</span>'+(d===null?'':d?'<span class="badge '+(good?'':'high')+'">'+(d>0?'+':'')+d+'</span>':T('持平'))+'</div></div>';
+ $('stats').innerHTML=metric(T('变更后评分 / 100'),b.score,b.score-a.score,3,b.score>a.score)+metric(T('工具总数'),b.servers.length,b.servers.length-a.servers.length,0,true)+metric(T('严重及高风险'),risk(b),risk(b)-risk(a),2,risk(b)<risk(a))+metric(T('变更工具数'),all().filter(k=>delta(k)!=='未变更').length,null,1,true)
+}
+function detail(k,r,chain){
+ const a=r.approvals[k]||{}, st=state(r,k);
+ const reason=st==='unknown'?T('未找到匹配的审批声明'):esc(a.reason)+(a.line?' · '+esc(a.file)+':'+a.line:'');
+ const gate=chain?.gate?.includes(k);
+ const advice=gate?T('建议优先在此处加入人工确认，限制自动执行。'):st==='manual'?T('保留人工确认。实际提示行为仍需在客户端核实。'):st==='blocked'?T('当前策略已禁用此工具。'):st==='auto'?T('自动放行。可模拟人工确认，比较风险变化。'):T('核对客户端默认策略，未声明不代表自动允许。');
+ $('detail').innerHTML='<div class="row"><h2>'+T('审批详情')+'</h2>'+badge(st)+'</div><div><div class="mono">'+esc(nameOf(k))+'</div><p>'+esc(k)+'</p></div><div><small>'+T('识别能力')+'</small><p>'+ (caps(r,k).map(tr).join(' · ')||T('暂无'))+'</p></div><div><small>'+T('审批依据')+'</small><p>'+reason+'</p></div><div class="notice">'+advice+'</div>';
+ if(!snapshot&&(simulation||side==='before'||(k.startsWith('mcp__')&&!/[*?\[\]]/.test(k)&&['auto','unknown'].includes(st)))){
+  const b=document.createElement('button');b.id='simulate';
+  b.textContent=simulation?T('退出模拟'):side==='before'?T('查看变更后'):T('模拟人工确认');
+  b.onclick=()=>simulation?run(base):side==='before'?switchSide('after'):run(base,k);
+  $('detail').append(b)
+ }
+}
+function graph(){
+ const r=data[side],chains=paths(r),c=chains[index];
+ for(const k of ['before','after'])$(k).classList.toggle('active',k===side);
+ $('paths').innerHTML=chains.map((x,i)=>'<option value="'+i+'">'+(i+1)+' · '+esc(x.rule)+' · '+tr(x.severity)+'</option>').join('');
+ $('paths').hidden=chains.length<2;$('paths').value=index;
+ const steps=c?.steps||[];
+ if(!focusTool||!r.servers.includes(focusTool))focusTool=steps.find(s=>c.gate?.includes(s.owner))?.owner||steps.at(-1)?.owner||r.servers[0];
+ $('graph').innerHTML=steps.length?'<div class="track">'+steps.map((s,i)=>{
+  const k=s.owner,edge=i?'<div class="edge"><span>'+tr(c.edges[i-1])+'</span></div>':'';
+  return edge+'<button class="node '+(focusTool===k?'chosen':'')+'" data-step="'+i+'">'+icon(({untrusted_input:4,read_files:5,send_message:6,network_egress:6})[s.capability]??0)+'<b>'+esc(nameOf(k))+'</b><small>'+tr(s.capability)+'</small>'+badge(s.approval.state)+'</button>'
+ }).join('')+'</div>':'<div style="text-align:center">'+T('未发现匹配的组合路径')+'<p>'+T('单项风险请查看风险清单。')+'</p></div>';
+ $('graph').querySelectorAll('button').forEach(b=>b.onclick=()=>{focusTool=steps[b.dataset.step].owner;graph()});
+ $('summary').innerHTML=c?'<b>'+esc(c.rule)+'　'+badge(c.severity)+(english?' risk</b><small>Path ':' 风险</b><small>路径样本 ')+(index+1)+' / '+chains.length+(english?' · Confidence ':'　·　置信度 ')+tr(c.confidence)+'</small>':'';
+ detail(focusTool,r,c)
+}
+function rows(){
+ const a=data.before,b=data.after,f=$('filter').value,q=$('search').value.toLowerCase();
+ const keys=all().filter(k=>(!f||(f==='changed'?delta(k)!=='未变更':state(b,k)===f))&&[k,...caps(a,k),...caps(b,k),...caps(b,k).map(tr)].join(' ').toLowerCase().includes(q));
+ $('rows').innerHTML='<table><thead><tr><th>'+T('工具 / 服务')+'</th><th>'+T('能力')+'</th><th>'+T('变更前')+'</th><th>'+T('变更后')+'</th><th>'+T('变化')+'</th><th></th></tr></thead><tbody>'+keys.map((k,i)=>{
+ const old=caps(a,k),now=caps(b,k),added=now.filter(x=>!old.includes(x)),lost=old.filter(x=>!now.includes(x));
+ return '<tr><td class="mono">'+esc(nameOf(k))+'<br><small>'+esc(k.startsWith('mcp__')?k.split('__')[1]:'')+'</small></td><td>'+([...now.map(x=>(added.includes(x)?'＋':'')+tr(x)),...lost.map(x=>'−'+tr(x))].join(' · ')||'—')+'</td><td>'+badge(state(a,k))+'</td><td>'+badge(state(b,k))+'</td><td>'+T(delta(k))+'</td><td><button data-row="'+i+'">'+T('详情 ›')+'</button></td></tr>'
+ }).join('')+'</tbody></table>'+(keys.length?'':'<p>'+T('没有符合筛选条件的工具。')+'</p>');
+ $('rows').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  focusTool=keys[b.dataset.row];side=state(data.after,focusTool)?'after':'before';
+  index=Math.max(0,paths(data[side]).findIndex(c=>c.steps.some(s=>s.owner===focusTool)));
+  navigate('overview');$('detail').scrollIntoView({block:'nearest'})
+ })
+}
+function navigate(k){
+ tab=k;
+ for(const id of ['overview','changes','risks','historyTab'])$(id).classList.toggle('active',id===k);
+ $('crumb').textContent=$(k).textContent;
+ $('title').textContent=k==='overview'?T('工具权限审查'):$(k).textContent;
+ $('top').hidden=k!=='overview';$('historyPanel').hidden=k!=='historyTab';if(k==='historyTab')reviews('list');$('inventory').hidden=k==='risks'||k==='historyTab';$('issues').hidden=k!=='risks';
+ $('filter').value=k==='changes'?'changed':'';$('search').value='';
+ $('issues').innerHTML=['after','before'].map(s=>'<h2>'+(s==='after'?T('变更后'):T('变更前'))+' · '+data[s].findings.length+(english?' findings</h2>':' 项</h2>')+(data[s].findings.map(f=>'<div class="issue">'+badge(f.severity)+'　<b>'+esc(f.rule)+'</b>　'+esc(f.server)+'<p>'+esc(f.message)+'</p><p>'+esc(f.fix)+'</p><small>'+esc(f.file)+':'+esc(f.line)+'</small></div>').join('')||'<p>'+T('未发现匹配项。')+'</p>')).join('<br>');
+ rows();graph()
+}
+function switchSide(k){side=k;focusTool='';index=0;graph()}
+async function run(payload,gate){
+ if(pending)return;
+ pending=true;$('error').textContent=$('invalid').textContent='';$('go').disabled=true;
+ try{
+  const res=await fetch('/compare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,gate})});
+  if(!res.ok)throw Error();
+  data=await res.json();base=payload;simulation=!!gate;focusTool=gate||'';index=0;side='after';
+  describe();
+  stats();navigate('overview');$('dialog').close();$('form').reset()
+ }catch{ $($('dialog').open?'invalid':'error').textContent=T('分析失败，请检查本机服务、工具格式、审批规则和大小限制。') }
+ finally{pending=false;$('go').disabled=false}
+}
+for(const k of ['overview','changes','risks','historyTab'])$(k).onclick=()=>data&&navigate(k);
+for(const k of ['before','after'])$(k).onclick=()=>data&&switchSide(k);
+$('paths').onchange=e=>{index=Number(e.target.value);focusTool='';graph()};
+$('search').oninput=$('filter').onchange=()=>data&&rows();
+$('import').onclick=()=>$('dialog').showModal();$('close').onclick=()=>$('dialog').close();
+$('reset').onclick=()=>run({demo:true});
+$('form').onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  const [a,b,c,d]=await Promise.all(['old','oldPolicy','new','newPolicy'].map(async k=>{
+   const f=$(k).files[0];if(!f)return '';if(f.size>2000000||!f.size||(!/[.]jsonc?$/i.test(f.name)&&!(['old','new'].includes(k)&&/[.]toml$/i.test(f.name))))throw Error();return f.text()
+  }));
+  const toml=id=>/[.]toml$/i.test($(id).files[0]?.name||'');
+  await run({before:{inventory:a,policy:b,toml:toml('old')},after:{inventory:c||a,policy:d,toml:toml(c?'new':'old')}})
+ }catch{$('invalid').textContent=T('请选择大小合适、非空的受支持文件。')}
+};
+$('export').onclick=()=>{
+ if(!data)return;
+ const summary={simulation,demo:!!base.demo,scores:[data.before.score,data.after.score],counts:[data.before.counts,data.after.counts],tools:all().map(k=>({name:k,before:state(data.before,k),after:state(data.after,k),previousCapabilities:caps(data.before,k),currentCapabilities:caps(data.after,k)}))};
+ download('weaverward-review.json','application/json',JSON.stringify(summary,null,2))
+};
+function download(file,type,content){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([content],{type}));
+ a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+$('report').onclick=()=>{
+ if(!data)return;
+ const state={data,simulation,demo:!!base.demo,lang:english?'en':'zh'};
+ const packed=JSON.stringify(state).replaceAll('<','\\u003c');
+ const html=original.replace('<head>',()=>'<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:"><script>window.wwSnapshot='+packed+';<\/script>');
+ download('weaverward-review.html','text/html;charset=utf-8',html)
+};
+async function reviews(action){
+ const entry=action==='save'?{before:data.before.score,after:data.after.score,tools:data.after.servers.length,risk:data.after.counts.high+data.after.counts.critical}:undefined;
+ try{
+  const res=await fetch('/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,entry})});
+  if(!res.ok)throw Error();
+  const records=await res.json();
+  const n=records.length;
+  $('clear').disabled=!n;
+  $('save').disabled=!data||simulation||!!base?.demo;
+  $('trend').innerHTML=records.map((r,i)=>'<button aria-label="'+esc(r.date)+'" style="height:'+(12+r.after*.78)+'%" data-point="'+i+'">'+esc(r.after)+'</button>').join('');
+  $('records').innerHTML=records.map((r,i)=>'<div class="row issue" id="record'+i+'"><b>'+esc(new Date(r.date).toLocaleString(english?'en-US':'zh-CN'))+'</b><span>'+T('评分')+' '+esc(r.before)+' → '+esc(r.after)+'</span><span>'+T('工具总数')+' '+esc(r.tools)+'</span><span>'+T('严重及高风险')+' '+esc(r.risk)+'</span></div>').reverse().join('')||T('暂无记录，请先导入自己的配置。');
+  $('trend').hidden=!n;
+  for(const b of $('trend').children)b.onclick=()=>{
+   $('records').querySelectorAll('div').forEach(x=>x.classList.remove('notice'));
+   const row=$('record'+b.dataset.point);row.classList.add('notice');row.scrollIntoView({block:'nearest'})
+  }
+ }catch{$('error').textContent=T('无法访问本机历史记录。')}
+}
+$('save').onclick=()=>reviews('save');
+$('clear').onclick=()=>{if(confirm(T('清空本机全部审查历史？')))reviews('clear')};
+function describe(){
+ $('source').textContent=simulation?T('模拟中 · 未写入'):base.demo?T('示例 · 邮件工作流'):T('本机导入');
+ $('subtitle').textContent=simulation?T('正在对比新配置与模拟策略，未修改任何文件。'):base.demo?T('邮件工作流 · 对比自动放行与外发前人工确认'):T('报告可能包含工具名与规则详情，分享前请核对。');
+}
+if(snapshot){
+ data=snapshot.data;base={demo:snapshot.demo};simulation=snapshot.simulation;
+ for(const id of ['import','report','historyTab','reset','dialog'])$(id).hidden=true;
+ describe();stats();navigate('overview')
+}else run({demo:true});
+</script></html>

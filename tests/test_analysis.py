@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from itertools import product
 
 import pytest
@@ -139,8 +140,8 @@ def test_direction_and_server_boundaries_in_preview(tmp_path):
     assert chain.boundary == "cross-server"
     assert chain.edges == ["influence", "transfer"]
     assert [s.capability for s in chain.steps] == ["untrusted_input", "read_files", "send_message"]
-    assert [s.file for s in chain.steps] == [old.as_posix(), old.as_posix(), new.as_posix()]
-    assert flow.review_gate == ["mcp__b__send_message"] and flow.file == new.as_posix()
+    assert [Path(s.file).resolve() for s in chain.steps] == [old, old, new]
+    assert flow.review_gate == ["mcp__b__send_message"] and Path(flow.file).resolve() == new
     assert report.added == ["mcp__b__send_message"]
     assert "cross-server" in render_markdown(report)
     run = json.loads(render_sarif(report))["runs"][0]

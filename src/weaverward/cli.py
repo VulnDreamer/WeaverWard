@@ -108,7 +108,15 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument(
             "--fail-on", choices=_RANK, default="high", help="minimum severity for exit 1"
         )
+    ui = sub.add_parser("dashboard", help="open a local inventory comparison")
+    ui.add_argument("--port", type=int, default=0)
+    ui.add_argument("--no-browser", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "dashboard":
+        from .dashboard import serve
+
+        serve(args.port, not args.no_browser)
+        return 0
     try:
         if args.command == "scan":
             report = scan_path(
