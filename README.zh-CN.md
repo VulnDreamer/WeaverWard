@@ -1,46 +1,52 @@
 # WeaverWard
 
-![WeaverWard](https://raw.githubusercontent.com/VulnDreamer/WeaverWard/v0.5.0/docs/dashboard.png)
+[English](README.md) · **简体中文** · [v0.5.0](https://github.com/VulnDreamer/WeaverWard/releases/tag/v0.5.0) · [PyPI](https://pypi.org/project/weaverward/0.5.0/) · [npm](https://www.npmjs.com/package/weaverward) · [MIT](LICENSE)
 
-**安装新工具前，在本地检查 MCP 配置、Agent 指令和工具定义。**
+在安装 MCP 工具前，检查它能读取什么、能把信息发往哪里，以及哪些步骤需要人工确认。WeaverWard 在本地分析你选择的配置、工具清单和 Agent 指令，扫描时不联网、不启动 MCP 服务、不改写配置。
 
-[English](README.md) · [规则目录](docs/rules.md) · [Agent Skill](SKILL.md)
+[Windows x64 免安装版](https://github.com/VulnDreamer/WeaverWard/releases/download/v0.5.0/WeaverWard-0.5.0-windows-x64.zip) · [SHA-256](https://github.com/VulnDreamer/WeaverWard/releases/download/v0.5.0/WeaverWard-0.5.0-windows-x64.zip.sha256) · [规则目录](docs/rules.md) · [Agent Skill](SKILL.md)
 
-WeaverWard 只读取你指定的文件。扫描期间不联网、不启动 MCP 服务，也不会修改配置。
-它能查找可疑指令、明文凭据、危险启动方式和容易混淆的工具名，还能分析多个工具一起使用时可能产生的风险。
+## 打开权限仪表盘
 
-## 0.5.0 · 本地权限仪表盘
+**Windows** 用户可完整解压 ZIP，运行未签名的 `WeaverWard.exe`。浏览器会打开本机页面，关闭控制台即可停止服务。
 
-[下载 Windows x64 免安装版](https://github.com/VulnDreamer/WeaverWard/releases/download/v0.5.0/WeaverWard-0.5.0-windows-x64.zip) · [PyPI](https://pypi.org/project/weaverward/) · [npm](https://www.npmjs.com/package/weaverward)
-
-解压后运行未签名的 WeaverWard.exe。也可通过 Python 或 npm 启动，浏览器仅连接本机回环地址。关闭控制台停止服务。
+**Python 3.10+** 用户可运行
 
 ```bash
 python -m pip install weaverward==0.5.0
 weaverward dashboard
-# 或使用 npm 启动器
+```
+
+**npm** 启动器优先使用已安装的同版本 Python 包，也可通过 `uvx` 或 `pipx` 获取。首次下载依赖需要联网。
+
+```bash
 npx weaverward@0.5.0 dashboard
 ```
 
-点击路径节点查看审批依据，切换变更前后，对符合条件的工具模拟人工确认。导入两份完整快照可比较增删、能力和审批状态。支持单组 JSON、JSONC、TOML 配置或工具清单，外部策略支持 JSON 和 JSONC。每份最多 300 项，请求体上限 2 MB。新清单留空沿用原清单，新策略留空表示无外部策略。
+## 用内置示例看懂审批路径
 
-历史页仅在点击保存时将时间、前后评分、工具和高风险计数记入用户目录下的 `.weaverward/reviews.json`，保留最近 30 条。示例和模拟不计入历史。HTML 交互报告可离线打开。报告与 JSON 摘要包含工具名，分享前请检查。静态规则不能证明真实调用或审批生效。
+启动后，选择「变更前」和「变更后」，再点击 `send_message` 查看审批依据。两份示例都包含读取邮件、读取文件、外发消息三个步骤。
 
-## 先试一次安装预览
+| 外发策略 | 路径风险 | 示例评分 |
+| --- | --- | --- |
+| 三步全部自动允许 | 严重 | 60 / 100 |
+| 外发前需要人工确认 | 中等 | 90 / 100 |
 
-有 Node.js 的话，可以直接从 npm 运行，无需先安装：
+![工具权限路径与审批依据](https://raw.githubusercontent.com/VulnDreamer/WeaverWard/v0.5.0/docs/dashboard.png)
+
+评分来自静态规则，无法证明实际发生过数据传输，也不能保证客户端会执行审批。可以对符合条件的工具模拟人工确认，退出模拟后恢复原对比。
+
+### 导入自己的配置
+
+- 每侧导入一组 MCP 服务配置或工具清单，支持 JSON、JSONC 和 TOML。每份最多 300 项，请求体合计最多 2 MB。可另附 JSON 或 JSONC 审批策略。
+- 新清单留空会复用原清单。新策略留空表示不加载外部策略。仪表盘对比两份完整快照，命令行 `whatif` 则评估追加工具带来的变化。
+- 「审查历史」只保存手动选择的最近 30 次记录。时间、评分和计数写入 `~/.weaverward/reviews.json`，示例与模拟不存档。离线 HTML 报告和 JSON 摘要包含工具名，分享前请检查。
+
+## 在命令行预览新增工具
+
+以下命令在仓库根目录运行。安装包用户也可以下载[原工具清单](examples/benign-tools.json)和[候选工具清单](examples/candidate-tools.json)，按保存位置调整路径。
 
 ```bash
-npx weaverward scan examples/candidate-tools.json
-npx weaverward whatif examples/benign-tools.json examples/candidate-tools.json
-```
-
-npm 包是一个薄启动器，实际运行的仍是 Python 本体，因此需要 Python 3.10 及以上版本，并装有 uv 或 pipx（或者已经装好的 WeaverWard）。
-
-也可以用 Python 安装：需要 Python 3.10 及以上版本和 Git。下面的示例命令在克隆后的仓库根目录运行。
-
-```bash
-pipx install git+https://github.com/VulnDreamer/WeaverWard.git
 weaverward scan examples/candidate-tools.json
 weaverward whatif examples/benign-tools.json examples/candidate-tools.json
 ```
@@ -121,4 +127,14 @@ weaverward scan ~/.cursor/mcp.json --format json
 设置 `sarif-file: ""` 可关闭输出，`fail-on-high: "false"` 允许只报告风险。
 将报告上传到 Code Scanning 需要另行配置。
 
-v0.5.0 · [MIT 许可证](LICENSE)
+## 从源码验证
+
+在仓库根目录使用 Python 3.10 或更高版本运行以下命令。
+
+```bash
+python -m pip install -e . pytest
+python -m pytest -q
+weaverward dashboard --no-browser
+```
+
+最后一条命令会打印本机地址。手动打开该地址，按 Ctrl + C 停止服务。

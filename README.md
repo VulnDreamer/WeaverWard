@@ -1,49 +1,52 @@
 # WeaverWard
 
-![WeaverWard](https://raw.githubusercontent.com/VulnDreamer/WeaverWard/v0.5.0/docs/dashboard.png)
+**English** · [简体中文](README.zh-CN.md) · [v0.5.0](https://github.com/VulnDreamer/WeaverWard/releases/tag/v0.5.0) · [PyPI](https://pypi.org/project/weaverward/0.5.0/) · [npm](https://www.npmjs.com/package/weaverward) · [MIT](LICENSE)
 
-**Audit MCP configs, agent instructions and tool definitions before you trust them.**
+Before adding an MCP tool, check what it can read, where it can send data and which steps require approval. WeaverWard analyzes selected configurations, tool inventories and agent instructions locally. Audits make no network requests, launch no MCP servers and leave configuration files untouched.
 
-[中文说明](README.zh-CN.md) · [Rule catalogue](docs/rules.md) · [Agent Skill](SKILL.md)
+[Windows x64 ZIP](https://github.com/VulnDreamer/WeaverWard/releases/download/v0.5.0/WeaverWard-0.5.0-windows-x64.zip) · [SHA-256](https://github.com/VulnDreamer/WeaverWard/releases/download/v0.5.0/WeaverWard-0.5.0-windows-x64.zip.sha256) · [Rule catalogue](docs/rules.md) · [Agent Skill](SKILL.md)
 
-WeaverWard runs offline. It reads files you select, never launches an MCP server
-and makes no network requests during an audit. It flags suspicious instructions,
-exposed credentials, risky launch commands, similar tool names and combinations
-of capabilities that deserve review.
+## Open the dashboard
 
-## 0.5.0 · Local review dashboard
+**Windows** users can extract the archive and run the unsigned `WeaverWard.exe`. The browser connects to a local loopback address. Close the console to stop the server.
 
-[Windows x64 ZIP](https://github.com/VulnDreamer/WeaverWard/releases/download/v0.5.0/WeaverWard-0.5.0-windows-x64.zip) · [PyPI](https://pypi.org/project/weaverward/) · [npm](https://www.npmjs.com/package/weaverward)
-
-Extract and run the unsigned WeaverWard.exe or start the loopback dashboard with Python or npm. Close the terminal to stop it.
+**Python 3.10+**
 
 ```bash
 python -m pip install weaverward==0.5.0
 weaverward dashboard
-# Alternatively, use the npm launcher
+```
+
+**npm** uses a matching Python installation of WeaverWard or fetches it through `uvx` or `pipx`. The first download requires a network connection.
+
+```bash
 npx weaverward@0.5.0 dashboard
 ```
 
-Click path nodes for approval evidence. Compare two full snapshots, switch languages, or simulate manual review for eligible tools. Import one mapping or inventory per side in JSON, JSONC or TOML. Optional policies accept JSON or JSONC. A blank second inventory reuses the original. A blank second policy means no external policy. Maximum 300 entries per inventory and 2 MB per request.
+## Try the built-in approval example
 
-History stores the last 30 manually saved reviews in `~/.weaverward/reviews.json`. It retains timestamps, scores and counts only. Demos and simulations are excluded. Offline HTML reports and JSON summaries include tool names. Inspect them before sharing. Findings are static inferences.
+Switch between **Before** and **After**, then select `send_message` to inspect the policy evidence. Both snapshots describe the same three steps — reading email, reading a file and sending a message.
 
-## Try an installation preview
+| Approval policy | Path severity | Demo score |
+| --- | --- | --- |
+| All three steps run automatically | Critical | 60 / 100 |
+| Sending requires manual approval | Medium | 90 / 100 |
 
-With Node.js, run it straight from npm — no install step:
+![Tool permission paths and policy evidence](https://raw.githubusercontent.com/VulnDreamer/WeaverWard/v0.5.0/docs/dashboard.png)
+
+The score reflects static rules. It cannot prove that data moved or that a client enforces a prompt. Simulate manual review for an eligible tool, then exit the simulation to return to the original comparison.
+
+### Compare your own configurations
+
+- Supply one MCP server mapping or inventory per side in JSON, JSONC or TOML. Each accepts up to 300 entries, with a combined request limit of 2 MB. Optional policy files accept JSON or JSONC.
+- A blank second inventory reuses the first. A blank second policy means no external policy. The dashboard compares complete snapshots. The CLI command `whatif` evaluates additions to an inventory.
+- History stores up to 30 manually saved timestamps, scores and counts in `~/.weaverward/reviews.json`. Demos and simulations are excluded. Review tool names before sharing offline HTML reports or JSON summaries.
+
+## Preview an installation from the CLI
+
+Run the commands below from the repository root. If you installed a package, download the [baseline](examples/benign-tools.json) and [candidate](examples/candidate-tools.json) and adjust their paths.
 
 ```bash
-npx weaverward scan examples/candidate-tools.json
-npx weaverward whatif examples/benign-tools.json examples/candidate-tools.json
-```
-
-The npm package is a thin launcher for the Python tool, so it still needs
-Python 3.10+ with uv or pipx available (or an existing WeaverWard install).
-
-Or install with Python 3.10+ and Git. The example commands use files from this checkout.
-
-```bash
-pipx install git+https://github.com/VulnDreamer/WeaverWard.git
 weaverward scan examples/candidate-tools.json
 weaverward whatif examples/benign-tools.json examples/candidate-tools.json
 ```
@@ -147,7 +150,7 @@ permissions:
   contents: read
 steps:
   - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-  - uses: VulnDreamer/WeaverWard@main
+  - uses: VulnDreamer/WeaverWard@6aeb7ecceeda606f77c253753028dcc70d053efc184241c82c39d01e4027008d # v0.5.0
     with:
       path: tools.json
       policy: settings.json
@@ -171,4 +174,4 @@ python -m pytest -q
 ruff check src tests
 ```
 
-v0.5.0 · MIT · [License](LICENSE)
+Run `weaverward dashboard --no-browser` to print the local URL without opening a browser. Press Ctrl + C to stop the server.
